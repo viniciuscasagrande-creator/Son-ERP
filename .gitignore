@@ -1,0 +1,11 @@
+# Banco de desenvolvimento local (Postgres na porta 5433)
+pgdata/
+
+node_modules/
+dist/
+build/
+coverage/
+.env
+*.log
+.DS_Store
+*.tsbuildinfo

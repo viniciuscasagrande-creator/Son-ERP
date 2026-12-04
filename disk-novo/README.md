@@ -1,0 +1,112 @@
+# Disk: novo sistema de bilheteria
+
+Substituto do Disk Sige. Plano completo em [docs/PLANO-NOVO-SISTEMA.md](docs/PLANO-NOVO-SISTEMA.md).
+
+## Estrutura
+
+```
+apps/api         API NestJS + Prisma (PostgreSQL)       http://localhost:3000/api
+apps/admin       Painel React + Vite + Tailwind          http://localhost:5173
+packages/shared  Enums, permissões e formatadores usados no front e no back
+docs/            Plano e documentação
+```
+
+## Pré-requisitos
+
+- Node.js 22 ou mais novo
+- pnpm (`npm i -g pnpm`)
+- Um PostgreSQL: o do Docker (`pnpm db:up`, sobe também Redis e MinIO) **ou** um Postgres
+  instalado no Windows. Nesse caso crie um banco `disk` e ajuste `DATABASE_URL` em `apps/api/.env`.
+
+## Primeira execução
+
+> No Windows, deixe o projeto num caminho curto (ex.: `C:\dev\disk-novo`). Caminhos muito longos
+> passam do limite de 260 caracteres e o `pnpm install` falha ao executar o esbuild.
+
+```powershell
+pnpm install
+```
+
+```powershell
+pnpm --filter @disk/shared build
+```
+
+```powershell
+pnpm db:up
+```
+
+```powershell
+pnpm db:migrate
+```
+
+```powershell
+pnpm db:seed
+```
+
+```powershell
+pnpm dev
+```
+
+Abra http://localhost:5173 e entre com o usuário `admin` e a senha definida em `SEED_ADMIN_SENHA`
+(`apps/api/.env`). No primeiro acesso o sistema obriga a trocar essa senha.
+
+O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro** e um cliente de teste.
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `pnpm dev` | Sobe API e painel juntos |
+| `pnpm dev:api` / `pnpm dev:admin` | Sobe só um deles |
+| `pnpm build` | Compila tudo |
+| `pnpm db:up` / `pnpm db:down` | Liga e desliga Postgres, Redis e MinIO (Docker) |
+| `pnpm db:migrate` | Cria ou aplica migrations do Prisma |
+| `pnpm db:seed` | Popula dados iniciais |
+| `pnpm db:studio` | Abre o Prisma Studio para ver o banco |
+
+## Acesso e segurança
+
+- Toda rota da API exige login, exceto `/api/health` e `/api/auth/login|refresh`.
+- **Access token** JWT de 15 min + **refresh token** de 7 dias (`JWT_EXPIRA`, `JWT_REFRESH_EXPIRA`).
+  O painel renova o token sozinho.
+- Permissões vêm do **perfil** do usuário (`@Permissao('clientes.ver')` nas rotas). Mudança de
+  perfil vale no próximo refresh (até 15 min).
+- Trocar senha, redefinir senha ou inativar um usuário derruba as sessões abertas dele.
+- Senha provisória (usuário novo ou redefinida) obriga troca no próximo login.
+- 5 senhas erradas seguidas bloqueiam o login por 15 min (por login + IP).
+- Toda criação/alteração de usuário, perfil e cliente, além de login e troca de senha, vai para
+  o **log de alterações** (Controle de Acesso > Log), com valor antes e depois.
+- Em produção: troque `JWT_SECRET` e `JWT_REFRESH_SECRET` por valores longos e aleatórios.
+
+## Endpoints
+
+| Método e rota | Permissão |
+|---|---|
+| `GET /api/health`, `GET /api/health/db` | pública |
+| `POST /api/auth/login`, `POST /api/auth/refresh` | pública |
+| `GET /api/auth/me`, `POST /api/auth/trocar-senha` | logado |
+| `GET/POST /api/usuarios`, `GET/PATCH /api/usuarios/:id`, `POST /api/usuarios/:id/redefinir-senha` | `usuarios.gerenciar` |
+| `GET/POST /api/perfis`, `PUT /api/perfis/:id`, `GET /api/perfis/permissoes` | `usuarios.gerenciar` |
+| `GET /api/auditoria?entidade=&entidadeId=&usuarioId=` | `auditoria.ver` |
+| `GET /api/clientes?documento=&codigo=&nome=&email=&telefone=&rg=&status=`, `GET /api/clientes/:id` | `clientes.ver` |
+| `POST /api/clientes`, `PATCH /api/clientes/:id`, `POST /api/clientes/:id/comentarios` | `clientes.editar` |
+
+## Clientes (fase 2)
+
+- Painel: **Clientes** pesquisa (filtros ficam na URL) e abre `/clientes/:id`; `/clientes/novo` cadastra.
+- Abas do cadastro: Informações (dados + vários endereços, CEP preenche rua/bairro/cidade pelo
+  ViaCEP), Preferências (autorizações de contato com data, LGPD), Comentários, Histórico de
+  Pedidos (fase 6), Cartão Fidelidade (fase 12) e Log.
+- `PATCH /api/clientes/:id` aceita edição parcial. Se `enderecos` vier, a lista enviada substitui a
+  do cliente (com `id` = atualiza, sem `id` = cria, ausente = remove); sempre fica um principal.
+- O sistema padroniza: nome/endereço em maiúsculas, CPF/telefones/CEP só com dígitos, e-mail em
+  minúsculas. CPF e e-mail são únicos (409 se repetido).
+- Cliente não é apagado: mude o status para Bloqueado ou Inativo.
+
+## Testar a API apontando para outra porta
+
+`pnpm dev:admin` usa a API em `http://localhost:3000`. Para outra porta, defina `API_URL` antes:
+
+```powershell
+$env:API_URL='http://localhost:3999'; pnpm dev:admin
+```

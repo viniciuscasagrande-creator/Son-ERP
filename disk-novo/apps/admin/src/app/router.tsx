@@ -1,0 +1,45 @@
+import { createBrowserRouter } from 'react-router-dom';
+import { ExigePermissao, Layout } from './Layout';
+import { menu } from './menu';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { ClientesListPage } from '../features/clientes/ClientesListPage';
+import { ClienteFormPage } from '../features/clientes/ClienteFormPage';
+import { ControleAcessoPage } from '../features/controle-acesso/ControleAcessoPage';
+import { LoginPage } from '../features/auth/LoginPage';
+import { TrocarSenhaPage } from '../features/auth/TrocarSenhaPage';
+import { EmConstrucao } from '../components/EmConstrucao';
+
+const prontas: Record<string, React.ReactNode> = {
+  '/': <DashboardPage />,
+  '/clientes': <ClientesListPage />,
+  '/controle-acesso': <ControleAcessoPage />,
+};
+
+export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  {
+    path: '/',
+    element: <Layout />,
+    children: [
+      { path: 'trocar-senha', element: <TrocarSenhaPage /> },
+      // Telas de detalhe (fora do menu). /clientes/novo abre o cadastro em branco.
+      {
+        path: 'clientes/:id',
+        element: (
+          <ExigePermissao permissao="clientes.ver">
+            <ClienteFormPage />
+          </ExigePermissao>
+        ),
+      },
+      ...menu.map((item) => ({
+        path: item.rota === '/' ? undefined : item.rota.slice(1),
+        index: item.rota === '/',
+        element: (
+          <ExigePermissao permissao={item.permissao}>
+            {prontas[item.rota] ?? <EmConstrucao titulo={item.titulo} fase={item.fase} />}
+          </ExigePermissao>
+        ),
+      })),
+    ],
+  },
+]);

@@ -1,0 +1,127 @@
+// Modelo de dados do novo sistema. Fases 0 a 2: acesso, clientes e auditoria.
+// As próximas entidades (eventos, estrutura, vendas...) estão no PLANO-NOVO-SISTEMA.md, seção 4.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Acesso ----------
+
+model Usuario {
+  id           Int      @id @default(autoincrement())
+  nome         String
+  login        String   @unique
+  email        String?  @unique
+  senhaHash    String
+  ativo        Boolean  @default(true)
+  // true = precisa trocar a senha no próximo login (usuário novo ou senha redefinida).
+  trocarSenha  Boolean  @default(true)
+  // Muda a cada troca de senha ou inativação; invalida refresh tokens antigos.
+  versaoToken  Int      @default(0)
+  ultimoAcesso DateTime?
+  perfilId     Int
+  perfil       Perfil   @relation(fields: [perfilId], references: [id])
+  comentarios  ClienteComentario[]
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+}
+
+model Perfil {
+  id         Int       @id @default(autoincrement())
+  nome       String    @unique
+  permissoes String[]
+  usuarios   Usuario[]
+}
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  usuarioId   Int?
+  usuarioNome String?
+  acao        String   // CRIAR | ALTERAR | INATIVAR | LOGIN ...
+  entidade    String
+  entidadeId  String
+  campo       String?
+  valorAntes  String?
+  valorDepois String?
+  ip          String?
+  criadoEm    DateTime @default(now())
+
+  @@index([entidade, entidadeId])
+  @@index([usuarioId])
+  @@index([criadoEm])
+}
+
+// ---------- Clientes ----------
+
+enum StatusCliente {
+  NORMAL
+  BLOQUEADO
+  INATIVO
+}
+
+enum OrigemCliente {
+  SITE
+  BALCAO
+  SAC
+}
+
+model Cliente {
+  id             Int                 @id @default(autoincrement())
+  codigoLegado   Int?                @unique
+  nome           String
+  cpf            String?             @unique
+  rg             String?
+  nascimento     DateTime?           @db.Date
+  email          String?             @unique
+  telResidencial String?
+  celular        String?
+  status         StatusCliente       @default(NORMAL)
+  origem         OrigemCliente       @default(BALCAO)
+  // Preferências de contato (LGPD: guardar quando o cliente autorizou).
+  aceitaEmail     Boolean            @default(false)
+  aceitaWhatsapp  Boolean            @default(false)
+  aceitaSms       Boolean            @default(false)
+  consentimentoEm DateTime?
+  enderecos      Endereco[]
+  comentarios    ClienteComentario[]
+  criadoEm       DateTime            @default(now())
+  atualizadoEm   DateTime            @updatedAt
+
+  @@index([nome])
+  @@index([celular])
+  @@index([telResidencial])
+}
+
+model Endereco {
+  id          Int     @id @default(autoincrement())
+  clienteId   Int
+  cliente     Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  rua         String
+  numero      String?
+  complemento String?
+  bairro      String?
+  cidade      String
+  uf          String  @db.Char(2)
+  cep         String?
+  referencia  String?
+  principal   Boolean @default(false)
+
+  @@index([clienteId])
+}
+
+model ClienteComentario {
+  id        Int      @id @default(autoincrement())
+  clienteId Int
+  cliente   Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  usuarioId Int
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+  texto     String
+  criadoEm  DateTime @default(now())
+
+  @@index([clienteId])
+}
