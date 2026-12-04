@@ -27,5 +27,5 @@ export const menu: ItemMenu[] = [
   { rota: '/mensagens', titulo: 'Mensagens', fase: 12, permissao: P.CLIENTES_EDITAR },
   { rota: '/banco-imagens', titulo: 'Banco de Imagens', fase: 12, permissao: P.EVENTOS_EDITAR },
   { rota: '/controle-acesso', titulo: 'Controle de Acesso', fase: 1, permissao: P.USUARIOS_GERENCIAR },
-  { rota: '/configuracao', titulo: 'Configuração', fase: 3, permissao: P.CONFIGURACAO },
+  { rota: '/configuracao', titulo: 'Configuração', fase: 3, permissao: P.CADASTROS_EDITAR },
 ];

@@ -1,32 +1,13 @@
 import { useState } from 'react';
 import { formatarCep, somenteDigitos, UFS } from '@disk/shared';
 import { Botao, Campo, Selecao } from '../../components/ui';
+import { buscarCep } from '../../lib/cep';
 import { enderecoVazio, type Endereco } from './tipos';
 
 interface Props {
   enderecos: Endereco[];
   aoMudar: (enderecos: Endereco[]) => void;
   podeEditar: boolean;
-}
-
-interface RespostaViaCep {
-  erro?: boolean;
-  logradouro: string;
-  bairro: string;
-  localidade: string;
-  uf: string;
-}
-
-/** Busca rua, bairro, cidade e UF pelo CEP no ViaCEP (serviço público e gratuito). */
-async function buscarCep(cep: string): Promise<RespostaViaCep | null> {
-  try {
-    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-    if (!r.ok) return null;
-    const j = (await r.json()) as RespostaViaCep;
-    return j.erro ? null : j;
-  } catch {
-    return null;
-  }
 }
 
 export function EnderecosForm({ enderecos, aoMudar, podeEditar }: Props) {
@@ -64,7 +45,7 @@ export function EnderecosForm({ enderecos, aoMudar, podeEditar }: Props) {
   };
 
   return (
-    <div className="rounded border bg-white p-4">
+    <div className="rounded border bg-superficie p-4">
       <div className="flex items-center justify-between">
         <h2 className="font-medium">Endereços</h2>
         {podeEditar && (
@@ -74,11 +55,11 @@ export function EnderecosForm({ enderecos, aoMudar, podeEditar }: Props) {
         )}
       </div>
 
-      {enderecos.length === 0 && <p className="mt-3 text-sm text-slate-500">Nenhum endereço cadastrado.</p>}
+      {enderecos.length === 0 && <p className="mt-3 text-sm text-suave">Nenhum endereço cadastrado.</p>}
 
       <div className="mt-3 flex flex-col gap-4">
         {enderecos.map((e, i) => (
-          <div key={e.id ?? `novo-${i}`} className={`rounded border p-3 ${e.principal ? 'border-slate-400' : ''}`}>
+          <div key={e.id ?? `novo-${i}`} className={`rounded border p-3 ${e.principal ? 'border-suave' : ''}`}>
             <div className="mb-2 flex items-center gap-3 text-sm">
               <span className="font-medium">Endereço {i + 1}</span>
               <label className="flex items-center gap-1">
@@ -86,7 +67,7 @@ export function EnderecosForm({ enderecos, aoMudar, podeEditar }: Props) {
                 Principal
               </label>
               {podeEditar && (
-                <button type="button" onClick={() => remover(i)} className="ml-auto text-red-600 hover:underline">
+                <button type="button" onClick={() => remover(i)} className="ml-auto text-perigo hover:underline">
                   Remover
                 </button>
               )}

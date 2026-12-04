@@ -131,7 +131,7 @@ export function ClienteFormPage() {
     },
   });
 
-  if (cliente.isLoading) return <p className="text-slate-500">Carregando...</p>;
+  if (cliente.isLoading) return <p className="text-suave">Carregando...</p>;
   if (cliente.error) {
     return (
       <div>
@@ -146,13 +146,13 @@ export function ClienteFormPage() {
 
   return (
     <div className="max-w-5xl">
-      <button onClick={() => navegar(-1)} className="text-sm text-slate-500 hover:underline">
+      <button onClick={() => navegar(-1)} className="text-sm text-suave hover:underline">
         ‹ Voltar
       </button>
       <div className="mt-1 flex flex-wrap items-baseline gap-3">
         <h1 className="text-2xl font-semibold">{titulo}</h1>
         {c && (
-          <span className="text-sm text-slate-500">
+          <span className="text-sm text-suave">
             Código {c.codigoLegado ?? c.id} · cadastrado em {dataHora(c.criadoEm)} via {OrigemClienteRotulo[c.origem]}
           </span>
         )}
@@ -170,7 +170,7 @@ export function ClienteFormPage() {
                 title={bloqueada ? 'Salve o cliente primeiro' : undefined}
                 onClick={() => setAba(a.id)}
                 className={`-mb-px border-b-2 px-4 py-2 text-sm whitespace-nowrap disabled:opacity-40 ${
-                  aba === a.id ? 'border-slate-900 font-medium' : 'border-transparent text-slate-500 hover:text-slate-900'
+                  aba === a.id ? 'border-texto font-medium' : 'border-transparent text-suave hover:text-texto'
                 }`}
               >
                 {a.titulo}
@@ -190,7 +190,7 @@ export function ClienteFormPage() {
             <fieldset disabled={!podeEditar} className="flex flex-col gap-4">
               {aba === 'info' ? (
                 <>
-                  <div className="grid grid-cols-1 gap-3 rounded border bg-white p-4 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 rounded border bg-superficie p-4 md:grid-cols-3">
                     <div className="md:col-span-2">
                       <Campo label="Nome *" value={form.nome} onChange={(e) => mudar({ nome: e.target.value })} autoFocus={novo} />
                     </div>
@@ -212,9 +212,9 @@ export function ClienteFormPage() {
                   <EnderecosForm enderecos={form.enderecos} aoMudar={(enderecos) => mudar({ enderecos })} podeEditar={podeEditar} />
                 </>
               ) : (
-                <div className="rounded border bg-white p-4">
+                <div className="rounded border bg-superficie p-4">
                   <h2 className="font-medium">Autorizações de contato</h2>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-suave">
                     Marque só o que o cliente autorizou (LGPD). A data da autorização fica registrada.
                   </p>
                   <div className="mt-3 flex flex-col gap-2 text-sm">
@@ -232,16 +232,16 @@ export function ClienteFormPage() {
                     ))}
                   </div>
                   {c?.consentimentoEm && (
-                    <p className="mt-3 text-xs text-slate-500">Autorizado em {dataHora(c.consentimentoEm)}.</p>
+                    <p className="mt-3 text-xs text-suave">Autorizado em {dataHora(c.consentimentoEm)}.</p>
                   )}
-                  <p className="mt-4 text-xs text-slate-400">
+                  <p className="mt-4 text-xs text-fraco">
                     Gêneros e locais favoritos entram quando o cadastro de eventos existir (fase 4).
                   </p>
                 </div>
               )}
             </fieldset>
 
-            <div className="sticky bottom-0 mt-4 flex items-center gap-3 border-t bg-slate-50 py-3">
+            <div className="sticky bottom-0 mt-4 flex items-center gap-3 border-t bg-fundo py-3">
               {podeEditar ? (
                 <>
                   <Botao disabled={!alterado || form.nome.trim().length < 3 || salvar.isPending}>
@@ -252,10 +252,10 @@ export function ClienteFormPage() {
                       Desfazer alterações
                     </Botao>
                   )}
-                  {salvo && <span className="text-sm text-green-700">Salvo.</span>}
+                  {salvo && <span className="text-sm text-sucesso">Salvo.</span>}
                 </>
               ) : (
-                <span className="text-sm text-slate-500">Somente leitura: seu perfil não pode editar clientes.</span>
+                <span className="text-sm text-suave">Somente leitura: seu perfil não pode editar clientes.</span>
               )}
               <div className="flex-1">
                 <MensagemErro erro={salvar.error} />
@@ -266,12 +266,12 @@ export function ClienteFormPage() {
 
         {aba === 'comentarios' && c && <ComentariosAba cliente={c} podeEditar={podeEditar} />}
         {aba === 'pedidos' && (
-          <p className="text-slate-500">
+          <p className="text-suave">
             Os últimos pedidos do cliente aparecem aqui quando o módulo de vendas existir (fase 6).
           </p>
         )}
         {aba === 'fidelidade' && (
-          <p className="text-slate-500">Cartão fidelidade entra na fase 12 do roadmap.</p>
+          <p className="text-suave">Cartão fidelidade entra na fase 12 do roadmap.</p>
         )}
         {aba === 'log' && c && <LogClienteAba clienteId={c.id} />}
       </div>

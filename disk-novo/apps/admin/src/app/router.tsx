@@ -4,6 +4,7 @@ import { menu } from './menu';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ClientesListPage } from '../features/clientes/ClientesListPage';
 import { ClienteFormPage } from '../features/clientes/ClienteFormPage';
+import { ConfiguracaoPage } from '../features/configuracao/ConfiguracaoPage';
 import { ControleAcessoPage } from '../features/controle-acesso/ControleAcessoPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { TrocarSenhaPage } from '../features/auth/TrocarSenhaPage';
@@ -13,6 +14,7 @@ const prontas: Record<string, React.ReactNode> = {
   '/': <DashboardPage />,
   '/clientes': <ClientesListPage />,
   '/controle-acesso': <ControleAcessoPage />,
+  '/configuracao': <ConfiguracaoPage />,
 };
 
 export const router = createBrowserRouter([

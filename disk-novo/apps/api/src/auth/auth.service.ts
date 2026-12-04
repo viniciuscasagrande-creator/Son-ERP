@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
-import type { UsuarioSessao } from '@disk/shared';
+import type { TemaUsuario, UsuarioSessao } from '@disk/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { PayloadAcesso } from './auth.guard';
@@ -125,7 +125,14 @@ export class AuthService {
       perfil: u.perfil.nome,
       permissoes: u.perfil.permissoes,
       trocarSenha: u.trocarSenha,
+      tema: u.tema,
     };
+  }
+
+  /** Preferências pessoais (por enquanto, o tema). Não entram no log de alterações. */
+  async salvarPreferencias(usuarioId: number, tema: TemaUsuario) {
+    await this.prisma.usuario.update({ where: { id: usuarioId }, data: { tema } });
+    return this.sessao(usuarioId);
   }
 
   /** Sempre relê usuário e perfil do banco, então mudanças de permissão valem no próximo refresh. */

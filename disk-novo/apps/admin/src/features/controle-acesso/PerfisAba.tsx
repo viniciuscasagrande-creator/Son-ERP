@@ -60,17 +60,17 @@ export function PerfisAba() {
   return (
     <div className="flex flex-col gap-4 md:flex-row">
       <div className="w-full shrink-0 md:w-64">
-        <div className="overflow-hidden rounded border bg-white">
+        <div className="overflow-hidden rounded border bg-superficie">
           {perfis.data?.map((p) => (
             <button
               key={p.id}
               onClick={() => setSelecionado(p.id)}
               className={`flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm last:border-b-0 ${
-                selecionado === p.id ? 'bg-slate-100 font-medium' : 'hover:bg-slate-50'
+                selecionado === p.id ? 'bg-realce font-medium' : 'hover:bg-realce'
               }`}
             >
               {p.nome}
-              <span className="text-xs text-slate-500">{p._count?.usuarios ?? 0} usuário(s)</span>
+              <span className="text-xs text-suave">{p._count?.usuarios ?? 0} usuário(s)</span>
             </button>
           ))}
         </div>
@@ -81,10 +81,10 @@ export function PerfisAba() {
 
       <div className="flex-1">
         {selecionado === null ? (
-          <p className="text-slate-500">Selecione um perfil para ver e editar as permissões.</p>
+          <p className="text-suave">Selecione um perfil para ver e editar as permissões.</p>
         ) : (
           <form
-            className="flex flex-col gap-4 rounded border bg-white p-4"
+            className="flex flex-col gap-4 rounded border bg-superficie p-4"
             onSubmit={(e) => {
               e.preventDefault();
               salvar.mutate();
@@ -106,13 +106,13 @@ export function PerfisAba() {
                 </fieldset>
               ))}
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-suave">
               Mudanças valem para os usuários deste perfil em até 15 minutos (ou no próximo login).
             </p>
             <MensagemErro erro={salvar.error} />
             <div className="flex items-center gap-3">
               <Botao disabled={nome.trim().length < 2 || salvar.isPending}>Salvar perfil</Botao>
-              {salvo && <span className="text-sm text-green-700">Salvo.</span>}
+              {salvo && <span className="text-sm text-sucesso">Salvo.</span>}
             </div>
           </form>
         )}

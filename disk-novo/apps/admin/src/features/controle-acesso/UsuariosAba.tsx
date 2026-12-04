@@ -38,9 +38,9 @@ export function UsuariosAba() {
 
       <MensagemErro erro={usuarios.error} />
 
-      <div className="mt-4 overflow-x-auto rounded border bg-white">
+      <div className="mt-4 overflow-x-auto rounded border bg-superficie">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-100 text-slate-600">
+          <thead className="bg-realce text-suave">
             <tr>
               {['Nome', 'Login', 'E-mail', 'Perfil', 'Situação', 'Último acesso', ''].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -49,26 +49,26 @@ export function UsuariosAba() {
           </thead>
           <tbody>
             {usuarios.data?.itens.map((u) => (
-              <tr key={u.id} className="border-t hover:bg-slate-50">
+              <tr key={u.id} className="border-t hover:bg-realce">
                 <td className="px-3 py-2">{u.nome}</td>
                 <td className="px-3 py-2">{u.login}</td>
                 <td className="px-3 py-2">{u.email}</td>
                 <td className="px-3 py-2">{u.perfil.nome}</td>
                 <td className="px-3 py-2">
-                  {u.ativo ? 'Ativo' : <span className="text-slate-400">Inativo</span>}
+                  {u.ativo ? 'Ativo' : <span className="text-fraco">Inativo</span>}
                   {u.ativo && u.trocarSenha && (
-                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">senha provisória</span>
+                    <span className="ml-2 rounded bg-aviso-fundo px-1.5 py-0.5 text-xs text-aviso">senha provisória</span>
                   )}
                 </td>
                 <td className="px-3 py-2">{dataHora(u.ultimoAcesso)}</td>
                 <td className="px-3 py-2 text-right whitespace-nowrap">
-                  <button className="text-slate-600 hover:underline" onClick={() => setEditando(u)}>Editar</button>
-                  <button className="ml-3 text-slate-600 hover:underline" onClick={() => setRedefinindo(u)}>Redefinir senha</button>
+                  <button className="text-suave hover:underline" onClick={() => setEditando(u)}>Editar</button>
+                  <button className="ml-3 text-suave hover:underline" onClick={() => setRedefinindo(u)}>Redefinir senha</button>
                 </td>
               </tr>
             ))}
             {usuarios.data?.itens.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-500">Nenhum usuário.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-suave">Nenhum usuário.</td></tr>
             )}
           </tbody>
         </table>
@@ -182,7 +182,7 @@ function FormRedefinirSenha({ usuario, aoFechar }: { usuario: Usuario; aoFechar:
           redefinir.mutate();
         }}
       >
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-suave">
           O usuário será desconectado e precisará trocar esta senha provisória no próximo acesso.
         </p>
         <Campo label="Senha provisória" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus autoComplete="new-password" />

@@ -23,7 +23,7 @@ export function ComentariosAba({ cliente, podeEditar }: { cliente: Cliente; pode
     <div className="flex flex-col gap-4">
       {podeEditar && (
         <form
-          className="flex flex-col gap-2 rounded border bg-white p-4"
+          className="flex flex-col gap-2 rounded border bg-superficie p-4"
           onSubmit={(e) => {
             e.preventDefault();
             comentar.mutate();
@@ -46,12 +46,12 @@ export function ComentariosAba({ cliente, podeEditar }: { cliente: Cliente; pode
       )}
 
       {cliente.comentarios.length === 0 ? (
-        <p className="text-sm text-slate-500">Nenhum comentário.</p>
+        <p className="text-sm text-suave">Nenhum comentário.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {cliente.comentarios.map((c) => (
-            <li key={c.id} className="rounded border bg-white p-3">
-              <div className="text-xs text-slate-500">
+            <li key={c.id} className="rounded border bg-superficie p-3">
+              <div className="text-xs text-suave">
                 {c.usuario.nome} · {dataHora(c.criadoEm)}
               </div>
               <p className="mt-1 text-sm whitespace-pre-wrap">{c.texto}</p>

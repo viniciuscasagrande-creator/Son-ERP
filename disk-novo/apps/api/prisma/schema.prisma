@@ -1,4 +1,4 @@
-// Modelo de dados do novo sistema. Fases 0 a 2: acesso, clientes e auditoria.
+// Modelo de dados do novo sistema. Fases 0 a 3: acesso, clientes, auditoria e cadastros base.
 // As próximas entidades (eventos, estrutura, vendas...) estão no PLANO-NOVO-SISTEMA.md, seção 4.
 
 generator client {
@@ -12,23 +12,31 @@ datasource db {
 
 // ---------- Acesso ----------
 
+/// Tema do painel escolhido pelo usuário (SISTEMA segue o computador/celular).
+enum TemaUsuario {
+  CLARO
+  ESCURO
+  SISTEMA
+}
+
 model Usuario {
-  id           Int      @id @default(autoincrement())
+  id           Int                 @id @default(autoincrement())
   nome         String
-  login        String   @unique
-  email        String?  @unique
+  login        String              @unique
+  email        String?             @unique
   senhaHash    String
-  ativo        Boolean  @default(true)
+  ativo        Boolean             @default(true)
   // true = precisa trocar a senha no próximo login (usuário novo ou senha redefinida).
-  trocarSenha  Boolean  @default(true)
+  trocarSenha  Boolean             @default(true)
   // Muda a cada troca de senha ou inativação; invalida refresh tokens antigos.
-  versaoToken  Int      @default(0)
+  versaoToken  Int                 @default(0)
   ultimoAcesso DateTime?
+  tema         TemaUsuario @default(SISTEMA)
   perfilId     Int
-  perfil       Perfil   @relation(fields: [perfilId], references: [id])
+  perfil       Perfil              @relation(fields: [perfilId], references: [id])
   comentarios  ClienteComentario[]
-  criadoEm     DateTime @default(now())
-  atualizadoEm DateTime @updatedAt
+  criadoEm     DateTime            @default(now())
+  atualizadoEm DateTime            @updatedAt
 }
 
 model Perfil {
@@ -42,7 +50,7 @@ model AuditLog {
   id          BigInt   @id @default(autoincrement())
   usuarioId   Int?
   usuarioNome String?
-  acao        String   // CRIAR | ALTERAR | INATIVAR | LOGIN ...
+  acao        String // CRIAR | ALTERAR | INATIVAR | LOGIN ...
   entidade    String
   entidadeId  String
   campo       String?
@@ -71,26 +79,26 @@ enum OrigemCliente {
 }
 
 model Cliente {
-  id             Int                 @id @default(autoincrement())
-  codigoLegado   Int?                @unique
-  nome           String
-  cpf            String?             @unique
-  rg             String?
-  nascimento     DateTime?           @db.Date
-  email          String?             @unique
-  telResidencial String?
-  celular        String?
-  status         StatusCliente       @default(NORMAL)
-  origem         OrigemCliente       @default(BALCAO)
+  id              Int                 @id @default(autoincrement())
+  codigoLegado    Int?                @unique
+  nome            String
+  cpf             String?             @unique
+  rg              String?
+  nascimento      DateTime?           @db.Date
+  email           String?             @unique
+  telResidencial  String?
+  celular         String?
+  status          StatusCliente       @default(NORMAL)
+  origem          OrigemCliente       @default(BALCAO)
   // Preferências de contato (LGPD: guardar quando o cliente autorizou).
-  aceitaEmail     Boolean            @default(false)
-  aceitaWhatsapp  Boolean            @default(false)
-  aceitaSms       Boolean            @default(false)
+  aceitaEmail     Boolean             @default(false)
+  aceitaWhatsapp  Boolean             @default(false)
+  aceitaSms       Boolean             @default(false)
   consentimentoEm DateTime?
-  enderecos      Endereco[]
-  comentarios    ClienteComentario[]
-  criadoEm       DateTime            @default(now())
-  atualizadoEm   DateTime            @updatedAt
+  enderecos       Endereco[]
+  comentarios     ClienteComentario[]
+  criadoEm        DateTime            @default(now())
+  atualizadoEm    DateTime            @updatedAt
 
   @@index([nome])
   @@index([celular])
@@ -124,4 +132,155 @@ model ClienteComentario {
   criadoEm  DateTime @default(now())
 
   @@index([clienteId])
+}
+
+// ---------- Cadastros base (fase 3) ----------
+// Nunca apagar: "ativo = false" tira o registro das listas de seleção, mas mantém o histórico.
+
+enum TipoPontoVenda {
+  ONLINE
+  SAC
+  LOJA
+  BILHETERIA_LOCAL
+}
+
+enum TipoFormaPagamento {
+  DINHEIRO
+  CREDITO
+  DEBITO
+  PIX
+  VOUCHER
+  OUTRO
+}
+
+enum TipoModoEntrega {
+  E_TICKET
+  IMPRESSO_EM_CASA
+  RETIRADA
+  ENTREGA_DOMICILIO
+}
+
+enum TipoModalidade {
+  INTEIRA
+  MEIA
+  GRATUIDADE
+  PROMOCIONAL
+}
+
+enum TipoConta {
+  CORRENTE
+  POUPANCA
+}
+
+/// Casa de show, teatro, estádio... onde os eventos acontecem.
+model Local {
+  id           Int          @id @default(autoincrement())
+  codigoLegado Int?         @unique
+  nome         String
+  rua          String?
+  numero       String?
+  complemento  String?
+  bairro       String?
+  cidade       String
+  uf           String       @db.Char(2)
+  cep          String?
+  capacidade   Int?
+  telefone     String?
+  observacoes  String?
+  ativo        Boolean      @default(true)
+  pontosVenda  PontoVenda[]
+  criadoEm     DateTime     @default(now())
+  atualizadoEm DateTime     @updatedAt
+
+  @@index([nome])
+  @@index([cidade])
+}
+
+/// Empresa ou pessoa que produz o evento e recebe o repasse.
+model Produtor {
+  id           Int        @id @default(autoincrement())
+  codigoLegado Int?       @unique
+  razaoSocial  String
+  nomeFantasia String
+  sigla        String? // ex.: DCSET
+  documento    String?    @unique // CPF ou CNPJ, só dígitos
+  email        String?
+  telefone     String?
+  banco        String?
+  agencia      String?
+  conta        String?
+  tipoConta    TipoConta?
+  chavePix     String?
+  observacoes  String?
+  ativo        Boolean    @default(true)
+  criadoEm     DateTime   @default(now())
+  atualizadoEm DateTime   @updatedAt
+
+  @@index([nomeFantasia])
+  @@index([razaoSocial])
+}
+
+/// Onde se vende: site, SAC, lojas físicas, bilheteria do próprio local.
+model PontoVenda {
+  id           Int            @id @default(autoincrement())
+  codigoLegado Int?           @unique
+  nome         String         @unique
+  tipo         TipoPontoVenda
+  localId      Int?
+  local        Local?         @relation(fields: [localId], references: [id])
+  cidade       String?
+  uf           String?        @db.Char(2)
+  ativo        Boolean        @default(true)
+  criadoEm     DateTime       @default(now())
+  atualizadoEm DateTime       @updatedAt
+}
+
+model FormaPagamento {
+  id           Int                @id @default(autoincrement())
+  codigoLegado Int?               @unique
+  nome         String             @unique
+  tipo         TipoFormaPagamento
+  ordem        Int                @default(0)
+  ativo        Boolean            @default(true)
+  criadoEm     DateTime           @default(now())
+  atualizadoEm DateTime           @updatedAt
+}
+
+model ModoEntrega {
+  id            Int             @id @default(autoincrement())
+  codigoLegado  Int?            @unique
+  nome          String          @unique
+  tipo          TipoModoEntrega
+  exigeEndereco Boolean         @default(false)
+  instrucoes    String?
+  ordem         Int             @default(0)
+  ativo         Boolean         @default(true)
+  criadoEm      DateTime        @default(now())
+  atualizadoEm  DateTime        @updatedAt
+}
+
+model Genero {
+  id           Int      @id @default(autoincrement())
+  codigoLegado Int?     @unique
+  nome         String   @unique
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+}
+
+/// Catálogo de modalidades (Inteira, Meia Estudante, Idoso...). O evento copia daqui e ajusta.
+model ModalidadeModelo {
+  id               Int            @id @default(autoincrement())
+  codigoLegado     Int?           @unique
+  nome             String         @unique
+  tipo             TipoModalidade
+  /// Percentual do preço da inteira: 100 = inteira, 50 = meia, 0 = gratuidade.
+  percentualPreco  Int            @default(100)
+  /// Cota máxima da lotação para esta modalidade (lei da meia-entrada: 40). Vazio = sem limite.
+  percentualMaximo Int?
+  documentoExigido String?
+  ordem            Int            @default(0)
+  ativo            Boolean        @default(true)
+  criadoEm         DateTime       @default(now())
+  atualizadoEm     DateTime       @updatedAt
 }

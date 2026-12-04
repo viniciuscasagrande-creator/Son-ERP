@@ -8,6 +8,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { PerfisModule } from './perfis/perfis.module';
 import { HealthModule } from './health/health.module';
 import { ClientesModule } from './clientes/clientes.module';
+import { CadastrosModule } from './cadastros/cadastros.module';
 
 @Module({
   imports: [
@@ -19,7 +20,8 @@ import { ClientesModule } from './clientes/clientes.module';
     PerfisModule,
     HealthModule,
     ClientesModule,
-    // Próximos módulos (um por menu do Sige): locais, produtores, eventos, estrutura,
+    CadastrosModule,
+    // Próximos módulos (um por menu do Sige): eventos, estrutura,
     // vendas, pagamentos, ingressos, caixa, financeiro, relatorios...
   ],
 })

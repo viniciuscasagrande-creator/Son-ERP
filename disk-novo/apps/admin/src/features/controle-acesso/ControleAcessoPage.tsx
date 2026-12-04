@@ -25,7 +25,7 @@ export function ControleAcessoPage() {
               key={a.id}
               onClick={() => setAba(a.id)}
               className={`-mb-px border-b-2 px-4 py-2 text-sm ${
-                aba === a.id ? 'border-slate-900 font-medium' : 'border-transparent text-slate-500 hover:text-slate-900'
+                aba === a.id ? 'border-texto font-medium' : 'border-transparent text-suave hover:text-texto'
               }`}
             >
               {a.titulo}

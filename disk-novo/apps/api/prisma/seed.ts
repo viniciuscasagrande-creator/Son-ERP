@@ -56,6 +56,45 @@ async function main() {
     },
   });
 
+  // ---------- Cadastros base (fase 3): itens vistos no Sige. Ajuste em Configuração. ----------
+  // upsert com update vazio: rodar o seed de novo não desfaz o que foi editado na tela.
+  const pontos = [
+    { nome: 'Site', tipo: 'ONLINE' as const },
+    { nome: 'SAC', tipo: 'SAC' as const },
+    { nome: 'Diskingressos Curitiba', tipo: 'LOJA' as const, cidade: 'Curitiba', uf: 'PR' },
+  ];
+  for (const p of pontos) await prisma.pontoVenda.upsert({ where: { nome: p.nome }, update: {}, create: p });
+
+  const formas = [
+    { nome: 'Dinheiro', tipo: 'DINHEIRO' as const, ordem: 1 },
+    { nome: 'Crédito', tipo: 'CREDITO' as const, ordem: 2 },
+    { nome: 'Débito', tipo: 'DEBITO' as const, ordem: 3 },
+    { nome: 'PIX', tipo: 'PIX' as const, ordem: 4 },
+  ];
+  for (const f of formas) await prisma.formaPagamento.upsert({ where: { nome: f.nome }, update: {}, create: f });
+
+  const entregas = [
+    { nome: 'E-ticket', tipo: 'E_TICKET' as const, ordem: 1 },
+    { nome: 'Impresso em casa', tipo: 'IMPRESSO_EM_CASA' as const, ordem: 2 },
+    { nome: 'Retirada na bilheteria', tipo: 'RETIRADA' as const, ordem: 3 },
+  ];
+  for (const e of entregas) await prisma.modoEntrega.upsert({ where: { nome: e.nome }, update: {}, create: e });
+
+  const generos = ['Rock', 'Sertanejo', 'MPB', 'Pop', 'Eletrônica', 'Gospel', 'Teatro', 'Stand-up', 'Infantil', 'Dança', 'Festival'];
+  for (const nome of generos) await prisma.genero.upsert({ where: { nome }, update: {}, create: { nome } });
+
+  const meia = { tipo: 'MEIA' as const, percentualPreco: 50, percentualMaximo: 40 };
+  const modalidades = [
+    { nome: 'Inteira', tipo: 'INTEIRA' as const, percentualPreco: 100, ordem: 1 },
+    { nome: 'Estudante', ...meia, documentoExigido: 'Carteira de estudante (CIE) válida', ordem: 2 },
+    { nome: 'Idoso', ...meia, percentualMaximo: null, documentoExigido: 'Documento com foto (60 anos ou mais)', ordem: 3 },
+    { nome: 'Professor', ...meia, percentualMaximo: null, documentoExigido: 'Comprovante de professor da rede pública', ordem: 4 },
+    { nome: 'PcD', ...meia, documentoExigido: 'Cartão de benefício ou laudo; acompanhante também paga meia', ordem: 5 },
+    { nome: 'ID Jovem', ...meia, documentoExigido: 'Carteira ID Jovem válida', ordem: 6 },
+    { nome: 'Criança', tipo: 'PROMOCIONAL' as const, percentualPreco: 50, ordem: 7 },
+  ];
+  for (const m of modalidades) await prisma.modalidadeModelo.upsert({ where: { nome: m.nome }, update: {}, create: m });
+
   console.log('Seed concluído.');
 }
 

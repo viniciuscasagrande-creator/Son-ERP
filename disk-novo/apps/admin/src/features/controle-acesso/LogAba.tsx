@@ -48,9 +48,9 @@ export function LogAba() {
 
       <MensagemErro erro={log.error} />
 
-      <div className="mt-4 overflow-x-auto rounded border bg-white">
+      <div className="mt-4 overflow-x-auto rounded border bg-superficie">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-100 text-slate-600">
+          <thead className="bg-realce text-suave">
             <tr>
               {['Data', 'Usuário', 'Ação', 'Registro', 'Campo', 'Antes', 'Depois'].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -65,12 +65,12 @@ export function LogAba() {
                 <td className="px-3 py-2 whitespace-nowrap">{acoes[l.acao] ?? l.acao}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{l.entidade} #{l.entidadeId}</td>
                 <td className="px-3 py-2">{l.campo}</td>
-                <td className="max-w-xs truncate px-3 py-2 text-slate-500" title={l.valorAntes ?? ''}>{l.valorAntes}</td>
+                <td className="max-w-xs truncate px-3 py-2 text-suave" title={l.valorAntes ?? ''}>{l.valorAntes}</td>
                 <td className="max-w-xs truncate px-3 py-2" title={l.valorDepois ?? ''}>{l.valorDepois}</td>
               </tr>
             ))}
             {log.data?.itens.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-500">Nenhum registro.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-suave">Nenhum registro.</td></tr>
             )}
           </tbody>
         </table>

@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Disk - Painel</title>
+    <title>Disk Ingressos - Painel</title>
+    <!-- Aplica o tema antes de desenhar a página, para não piscar no tema errado (ver src/lib/tema.ts). -->
+    <script>
+      (function () {
+        var t = localStorage.getItem('disk.tema') || 'SISTEMA';
+        var escuro = t === 'ESCURO' || (t === 'SISTEMA' && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (escuro) document.documentElement.classList.add('dark');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

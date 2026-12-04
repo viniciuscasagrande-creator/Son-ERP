@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 
 function Status({ label, ok, detalhe }: { label: string; ok?: boolean; detalhe?: string }) {
-  const cor = ok === undefined ? 'bg-slate-300' : ok ? 'bg-green-500' : 'bg-red-500';
+  const cor = ok === undefined ? 'bg-fraco' : ok ? 'bg-sucesso' : 'bg-perigo';
   return (
-    <div className="flex items-center gap-3 rounded border bg-white px-4 py-3">
+    <div className="flex items-center gap-3 rounded border bg-superficie px-4 py-3">
       <span className={`h-3 w-3 rounded-full ${cor}`} />
       <span className="font-medium">{label}</span>
-      {detalhe && <span className="text-sm text-slate-500">{detalhe}</span>}
+      {detalhe && <span className="text-sm text-suave">{detalhe}</span>}
     </div>
   );
 }
@@ -26,7 +26,7 @@ export function DashboardPage() {
   return (
     <div className="max-w-xl">
       <h1 className="text-2xl font-semibold">Início</h1>
-      <p className="mt-1 text-slate-500">Situação dos serviços do sistema.</p>
+      <p className="mt-1 text-suave">Situação dos serviços do sistema.</p>
       <div className="mt-6 flex flex-col gap-2">
         <Status
           label="API"

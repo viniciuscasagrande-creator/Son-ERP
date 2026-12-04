@@ -59,7 +59,7 @@ export function ClientesListPage() {
       </div>
 
       <form
-        className="mt-4 grid grid-cols-1 gap-3 rounded border bg-white p-4 md:grid-cols-4"
+        className="mt-4 grid grid-cols-1 gap-3 rounded border bg-superficie p-4 md:grid-cols-4"
         onSubmit={(e) => {
           e.preventDefault();
           procurar();
@@ -78,7 +78,7 @@ export function ClientesListPage() {
         <label className="flex flex-col gap-1 text-sm">
           Status
           <select
-            className="rounded border bg-white px-2 py-1.5"
+            className="rounded border bg-superficie px-2 py-1.5"
             value={form.status ?? ''}
             onChange={(e) => setForm({ ...form, status: e.target.value })}
           >
@@ -108,15 +108,15 @@ export function ClientesListPage() {
       </div>
 
       {!pesquisou && (
-        <p className="mt-6 text-sm text-slate-500">
+        <p className="mt-6 text-sm text-suave">
           Preencha um ou mais filtros e clique em Procurar (em branco lista todos).
         </p>
       )}
 
       {consulta.data && pesquisou && (
-        <div className="mt-2 overflow-x-auto rounded border bg-white">
+        <div className="mt-2 overflow-x-auto rounded border bg-superficie">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100 text-slate-600">
+            <thead className="bg-realce text-suave">
               <tr>
                 {['Código', 'Nome', 'E-mail', 'RG', 'CPF', 'Telefone', 'Celular', 'Status'].map((h) => (
                   <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -128,7 +128,7 @@ export function ClientesListPage() {
                 <tr
                   key={c.id}
                   onClick={() => navegar(`/clientes/${c.id}`)}
-                  className="cursor-pointer border-t hover:bg-slate-50"
+                  className="cursor-pointer border-t hover:bg-realce"
                 >
                   <td className="px-3 py-2">{c.codigoLegado ?? c.id}</td>
                   <td className="px-3 py-2 font-medium">{c.nome}</td>
@@ -138,7 +138,7 @@ export function ClientesListPage() {
                   <td className="px-3 py-2 whitespace-nowrap">{c.telResidencial && formatarTelefone(c.telResidencial)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{c.celular && formatarTelefone(c.celular)}</td>
                   <td className="px-3 py-2">
-                    <span className={c.status === 'NORMAL' ? '' : 'rounded bg-red-50 px-1.5 py-0.5 text-red-700'}>
+                    <span className={c.status === 'NORMAL' ? '' : 'rounded bg-perigo-fundo px-1.5 py-0.5 text-perigo'}>
                       {StatusClienteRotulo[c.status]}
                     </span>
                   </td>
@@ -146,12 +146,12 @@ export function ClientesListPage() {
               ))}
               {consulta.data.itens.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-6 text-center text-slate-500">Nenhum cliente encontrado.</td>
+                  <td colSpan={8} className="px-3 py-6 text-center text-suave">Nenhum cliente encontrado.</td>
                 </tr>
               )}
             </tbody>
           </table>
-          <div className="flex items-center gap-3 border-t px-3 py-2 text-xs text-slate-500">
+          <div className="flex items-center gap-3 border-t px-3 py-2 text-xs text-suave">
             <span>{consulta.data.total} cliente(s)</span>
             {paginas > 1 && (
               <>

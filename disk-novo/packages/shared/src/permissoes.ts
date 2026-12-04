@@ -1,3 +1,5 @@
+import type { TemaUsuario } from './enums';
+
 // Chaves de permissão globais (perfil do usuário). As permissões por evento
 // (tela "Produtores" do Sige) ficam em EventoResponsavel e entram na fase 4.
 
@@ -13,6 +15,7 @@ export const Permissoes = {
   RELATORIOS_VER: 'relatorios.ver',
   USUARIOS_GERENCIAR: 'usuarios.gerenciar',
   AUDITORIA_VER: 'auditoria.ver',
+  CADASTROS_EDITAR: 'cadastros.editar',
   CONFIGURACAO: 'configuracao',
 } as const;
 export type Permissao = (typeof Permissoes)[keyof typeof Permissoes];
@@ -30,6 +33,10 @@ export const PermissoesInfo: Record<Permissao, { grupo: string; descricao: strin
   'relatorios.ver': { grupo: 'Relatórios', descricao: 'Ver relatórios' },
   'usuarios.gerenciar': { grupo: 'Controle de Acesso', descricao: 'Gerenciar usuários e perfis' },
   'auditoria.ver': { grupo: 'Controle de Acesso', descricao: 'Ver log de alterações' },
+  'cadastros.editar': {
+    grupo: 'Configuração',
+    descricao: 'Cadastros base: locais, produtores, pontos de venda, pagamentos, entregas, gêneros e modalidades',
+  },
   configuracao: { grupo: 'Configuração', descricao: 'Configurações do sistema' },
 };
 
@@ -42,4 +49,5 @@ export interface UsuarioSessao {
   login: string;
   perfil: string;
   permissoes: string[];
+  tema: TemaUsuario;
 }

@@ -27,7 +27,7 @@ export function TrocarSenhaPage() {
     <div className="max-w-sm">
       <h1 className="text-2xl font-semibold">Trocar senha</h1>
       {obrigatoria && (
-        <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        <p className="mt-2 rounded border border-aviso-borda bg-aviso-fundo px-3 py-2 text-sm text-aviso">
           Defina uma senha pessoal antes de usar o sistema.
         </p>
       )}

@@ -19,6 +19,21 @@ Leia-o antes de implementar uma fase nova.
 - Depois de mudar `packages/shared`, rode `pnpm --filter @disk/shared build`.
 - No front, cada módulo fica em `apps/admin/src/features/<modulo>/` e a rota é registrada em `src/app/menu.ts` e `src/app/router.tsx`.
 
+## Visual: tema claro e escuro (regra do projeto)
+- O painel tem **tema claro e escuro, escolhido por cada usuário**: Claro, Escuro ou Sistema (segue
+  o computador/celular). A escolha fica em `Usuario.tema` (`PATCH /api/auth/preferencias`) e vale em
+  qualquer aparelho; `src/lib/tema.ts` aplica a classe `dark` no `<html>`.
+- Paleta **neutra em cinza e prata**, em harmonia nos dois temas. As cores ficam SÓ em
+  `apps/admin/src/index.css`, como variáveis com nome de função.
+- Nas telas, use **só os nomes do tema**: `bg-fundo`, `bg-superficie`, `bg-realce`, `border` (já usa
+  `--borda`), `text-texto`, `text-suave`, `text-fraco`, `bg-primario text-primario-texto`,
+  `bg-lateral*`, e para estados `text-perigo`/`bg-perigo-fundo`, `text-sucesso`, `text-aviso`/`bg-aviso-fundo`.
+  **Nunca** cores fixas (`bg-white`, `text-slate-500`, `bg-blue-600`...) nem emoji colorido como ícone
+  (use SVG com `stroke="currentColor"`). Cor nova = variável nova em `:root` e `.dark`.
+- Logo: `<Logo />` (`components/Logo.tsx`) mostra a versão azul no claro e a branca no escuro
+  (`public/logo-disk*.png`, recortadas dos originais em alta).
+- Confira toda tela nova nos dois temas antes de entregar.
+
 ## Acesso e auditoria (fase 1)
 - `AuthGuard` global (`src/auth/auth.guard.ts`): toda rota exige JWT. Use `@Publico()` para liberar,
   `@Permissao('chave')` para exigir permissão e `@UsuarioAtual()` para receber o usuário.
@@ -40,5 +55,12 @@ Leia-o antes de implementar uma fase nova.
   sincronização da lista de endereços, comentários; painel com pesquisa paginada e cadastro com abas
   (`features/clientes/ClienteFormPage.tsx`). Endereços entram no log achatados como `endereco#<id>.<campo>`.
 - Histórico de pedidos e cartão fidelidade são abas reservadas (fases 6 e 12).
-- Próximo: fase 3 (cadastros base: locais, produtores, pontos de venda, formas de pagamento,
-  modos de entrega, gêneros, modalidades).
+- Fase 3: cadastros base no menu **Configuração** (abas Locais, Produtores, Pontos de venda,
+  Formas de pagamento, Modos de entrega, Gêneros, Modalidades). API genérica em `src/cadastros/`:
+  um `CadastroService` + controller gerado por `criarCadastroController` para cada cadastro; regras
+  próprias ficam em `normalizar` no `cadastros.module.ts`. No painel, `features/configuracao/CadastroAba.tsx`
+  é genérico e cada cadastro é só configuração em `cadastros.tsx`. Leitura liberada a qualquer logado
+  (alimenta listas de seleção); criar/salvar exige `cadastros.editar`. Salvar é `PUT` com o registro inteiro.
+- Tema claro/escuro por usuário (ver "Visual").
+- Próximo: fase 4 (Eventos: pesquisa, cadastro, imagens, informações, site, classificação,
+  produtores e permissões por evento, documentação, log).

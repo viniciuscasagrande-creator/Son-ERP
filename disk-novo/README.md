@@ -90,6 +90,11 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 | `GET /api/auditoria?entidade=&entidadeId=&usuarioId=` | `auditoria.ver` |
 | `GET /api/clientes?documento=&codigo=&nome=&email=&telefone=&rg=&status=`, `GET /api/clientes/:id` | `clientes.ver` |
 | `POST /api/clientes`, `PATCH /api/clientes/:id`, `POST /api/clientes/:id/comentarios` | `clientes.editar` |
+| `PATCH /api/auth/preferencias` (`{ "tema": "CLARO" \| "ESCURO" \| "SISTEMA" }`) | logado |
+| `GET /api/<cadastro>?busca=&ativo=&page=&pageSize=`, `GET /api/<cadastro>/:id` | logado |
+| `POST /api/<cadastro>`, `PUT /api/<cadastro>/:id` | `cadastros.editar` |
+
+`<cadastro>` = `locais`, `produtores`, `pontos-venda`, `formas-pagamento`, `modos-entrega`, `generos`, `modalidades`.
 
 ## Clientes (fase 2)
 
@@ -102,6 +107,24 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 - O sistema padroniza: nome/endereço em maiúsculas, CPF/telefones/CEP só com dígitos, e-mail em
   minúsculas. CPF e e-mail são únicos (409 se repetido).
 - Cliente não é apagado: mude o status para Bloqueado ou Inativo.
+
+## Cadastros base (fase 3)
+
+- Painel: **Configuração**, uma aba por cadastro, com busca, filtro de situação e formulário em janela.
+- Nada é apagado: desmarcar **Ativo** tira o item das listas de seleção e mantém o histórico.
+- Regras: nome único sem diferenciar maiúsculas (pontos de venda, formas de pagamento, modos de
+  entrega, gêneros, modalidades); CPF/CNPJ do produtor validado e único; bilheteria do local exige
+  o local; modalidade Inteira = 100% do preço, Meia = 50%, Gratuidade = 0%, Promocional entre 1 e 99%;
+  cota máxima (lei da meia-entrada: 40%) opcional por modalidade.
+- O seed cria os itens vistos no Sige: pontos de venda (Site, SAC, Diskingressos Curitiba), formas de
+  pagamento (Dinheiro, Crédito, Débito, PIX), modos de entrega, gêneros e modalidades (Inteira,
+  Estudante, Idoso, Professor, PcD, ID Jovem, Criança).
+
+## Tema claro e escuro
+
+Cada usuário escolhe no topo da tela: **Claro**, **Escuro** ou **Sistema** (segue o computador ou
+celular). A escolha fica salva no cadastro dele e vale em qualquer aparelho. Paleta neutra em cinza
+e prata; as cores ficam todas em `apps/admin/src/index.css`.
 
 ## Testar a API apontando para outra porta
 

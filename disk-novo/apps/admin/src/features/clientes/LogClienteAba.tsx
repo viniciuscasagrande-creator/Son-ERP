@@ -44,9 +44,9 @@ export function LogClienteAba({ clienteId }: { clienteId: number }) {
   return (
     <div>
       <MensagemErro erro={log.error} />
-      <div className="overflow-x-auto rounded border bg-white">
+      <div className="overflow-x-auto rounded border bg-superficie">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-100 text-slate-600">
+          <thead className="bg-realce text-suave">
             <tr>
               {['Data', 'Usuário', 'Ação', 'Campo', 'Antes', 'Depois'].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -60,12 +60,12 @@ export function LogClienteAba({ clienteId }: { clienteId: number }) {
                 <td className="px-3 py-2">{l.usuarioNome ?? '-'}</td>
                 <td className="px-3 py-2 whitespace-nowrap">{acoes[l.acao] ?? l.acao}</td>
                 <td className="px-3 py-2">{rotulo(l.campo)}</td>
-                <td className="max-w-xs truncate px-3 py-2 text-slate-500" title={l.valorAntes ?? ''}>{l.valorAntes}</td>
+                <td className="max-w-xs truncate px-3 py-2 text-suave" title={l.valorAntes ?? ''}>{l.valorAntes}</td>
                 <td className="max-w-xs truncate px-3 py-2" title={l.valorDepois ?? ''}>{l.valorDepois}</td>
               </tr>
             ))}
             {log.data?.itens.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">Nenhum registro.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-suave">Nenhum registro.</td></tr>
             )}
           </tbody>
         </table>

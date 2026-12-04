@@ -6,9 +6,9 @@ export function Botao({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'secundario' | 'perigo' }) {
   const estilos = {
-    primario: 'bg-slate-900 text-white hover:bg-slate-700',
-    secundario: 'border bg-white hover:bg-slate-100',
-    perigo: 'bg-red-600 text-white hover:bg-red-500',
+    primario: 'bg-primario text-primario-texto hover:bg-primario-hover',
+    secundario: 'border bg-superficie hover:bg-realce',
+    perigo: 'bg-perigo text-superficie hover:opacity-90',
   }[variante];
   return (
     <button
@@ -26,8 +26,8 @@ export function Campo({
   return (
     <label className="flex flex-col gap-1 text-sm">
       {label}
-      <input className="rounded border px-2 py-1.5 disabled:bg-slate-100" {...props} />
-      {erro && <span className="text-xs text-red-600">{erro}</span>}
+      <input className="rounded border px-2 py-1.5 disabled:bg-realce" {...props} />
+      {erro && <span className="text-xs text-perigo">{erro}</span>}
     </label>
   );
 }
@@ -40,7 +40,7 @@ export function Selecao({
   return (
     <label className="flex flex-col gap-1 text-sm">
       {label}
-      <select className="rounded border bg-white px-2 py-1.5" {...props}>
+      <select className="rounded border bg-superficie px-2 py-1.5" {...props}>
         {children}
       </select>
     </label>
@@ -51,20 +51,23 @@ export function Modal({
   titulo,
   aoFechar,
   children,
+  larga = false,
 }: {
   titulo: string;
   aoFechar: () => void;
   children: ReactNode;
+  /** Formulários com muitos campos (ex.: local, produtor). */
+  larga?: boolean;
 }) {
   return (
     <div
       className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4"
       onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}
     >
-      <div className="w-full max-w-lg rounded bg-white shadow-xl">
+      <div className={`max-h-[95vh] w-full overflow-y-auto rounded bg-superficie shadow-xl ${larga ? 'max-w-3xl' : 'max-w-lg'}`}>
         <div className="flex items-center justify-between border-b px-5 py-3">
           <h2 className="font-semibold">{titulo}</h2>
-          <button onClick={aoFechar} className="text-slate-500 hover:text-slate-900" aria-label="Fechar">
+          <button onClick={aoFechar} className="text-suave hover:text-texto" aria-label="Fechar">
             ✕
           </button>
         </div>
@@ -77,7 +80,7 @@ export function Modal({
 export function MensagemErro({ erro }: { erro: unknown }) {
   if (!erro) return null;
   return (
-    <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+    <p className="rounded border border-perigo-borda bg-perigo-fundo px-3 py-2 text-sm text-perigo">
       {erro instanceof Error ? erro.message : String(erro)}
     </p>
   );

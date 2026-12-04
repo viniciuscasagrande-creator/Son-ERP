@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Ip, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Patch, Post } from '@nestjs/common';
 import type { UsuarioReq } from '../common/contexto';
 import { PermiteTrocarSenha, Publico, UsuarioAtual } from '../common/decorators';
-import { LoginDto, RefreshDto, TrocarSenhaDto } from './auth.dto';
+import { LoginDto, PreferenciasDto, RefreshDto, TrocarSenhaDto } from './auth.dto';
 import { AuthService } from './auth.service';
 
 @Controller('auth')
@@ -26,6 +26,13 @@ export class AuthController {
   @Get('me')
   me(@UsuarioAtual() usuario: UsuarioReq) {
     return this.auth.sessao(usuario.id);
+  }
+
+  /** Preferências pessoais do usuário logado (tema claro/escuro/sistema). */
+  @PermiteTrocarSenha()
+  @Patch('preferencias')
+  preferencias(@UsuarioAtual() usuario: UsuarioReq, @Body() dto: PreferenciasDto) {
+    return this.auth.salvarPreferencias(usuario.id, dto.tema);
   }
 
   @PermiteTrocarSenha()
