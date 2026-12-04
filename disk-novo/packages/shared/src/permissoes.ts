@@ -1,7 +1,7 @@
-import type { TemaUsuario } from './enums';
+import type { TemaUsuario, TipoUsuario } from './enums';
 
 // Chaves de permissão globais (perfil do usuário). As permissões por evento
-// (tela "Produtores" do Sige) ficam em EventoResponsavel e entram na fase 4.
+// (tela "Produtores" do Sige) ficam em PermissoesEvento, mais abaixo.
 
 export const Permissoes = {
   CLIENTES_VER: 'clientes.ver',
@@ -50,4 +50,65 @@ export interface UsuarioSessao {
   perfil: string;
   permissoes: string[];
   tema: TemaUsuario;
+  tipo: TipoUsuario;
+  produtorId: number | null;
 }
+
+/**
+ * Permissões por evento dos responsáveis do produtor (tela Produtores do Sige).
+ * Cada uma passa a valer na fase da funcionalidade (borderô na 10, relatórios na 11...).
+ */
+export const PermissoesEvento = {
+  AGENDAMENTOS: 'agendamentos',
+  BORDERO: 'bordero',
+  VENDAS: 'vendas',
+  VALIDACAO: 'validacao',
+  EDITAR_PRODUTOR: 'editar-produtor',
+  REL_CORTESIAS: 'rel-cortesias',
+  REL_CANCELADOS: 'rel-cancelados',
+  REL_VENDAS: 'rel-vendas',
+  REL_DIARIO: 'rel-diario',
+  REL_FORMA_PAGAMENTO: 'rel-forma-pagamento',
+  REL_RESERVADOS: 'rel-reservados',
+  REL_TICKETS_PROMOTOR: 'rel-tickets-promotor',
+  REL_FECHAMENTO: 'rel-fechamento',
+  REL_VENDEDOR: 'rel-vendedor',
+  REL_CLIENTE: 'rel-cliente',
+  VER_DESPESAS: 'ver-despesas',
+  EDITAR_PRECOS: 'editar-precos',
+  EDITAR_AREAS: 'editar-areas',
+  COMPARAR_EVENTOS: 'comparar-eventos',
+  IMPRIMIR_TICKETS_PROMOTOR: 'imprimir-tickets-promotor',
+  RECEBER_TICKETS_PROMOTOR: 'receber-tickets-promotor',
+  CANCELAR_TICKETS_PROMOTOR: 'cancelar-tickets-promotor',
+  IMPRIMIR_CORTESIAS: 'imprimir-cortesias',
+} as const;
+export type PermissaoEvento = (typeof PermissoesEvento)[keyof typeof PermissoesEvento];
+
+export const PermissoesEventoInfo: Record<PermissaoEvento, { grupo: string; descricao: string }> = {
+  agendamentos: { grupo: 'Evento', descricao: 'Agendamentos' },
+  bordero: { grupo: 'Evento', descricao: 'Borderô' },
+  vendas: { grupo: 'Evento', descricao: 'Vendas' },
+  validacao: { grupo: 'Evento', descricao: 'Validação (portaria)' },
+  'editar-produtor': { grupo: 'Evento', descricao: 'Editar produtor' },
+  'comparar-eventos': { grupo: 'Evento', descricao: 'Comparar eventos' },
+  'ver-despesas': { grupo: 'Financeiro', descricao: 'Ver despesas' },
+  'editar-precos': { grupo: 'Financeiro', descricao: 'Editar preços' },
+  'editar-areas': { grupo: 'Financeiro', descricao: 'Editar áreas' },
+  'rel-cortesias': { grupo: 'Relatórios', descricao: 'Cortesias' },
+  'rel-cancelados': { grupo: 'Relatórios', descricao: 'Cancelados' },
+  'rel-vendas': { grupo: 'Relatórios', descricao: 'Vendas' },
+  'rel-diario': { grupo: 'Relatórios', descricao: 'Diário' },
+  'rel-forma-pagamento': { grupo: 'Relatórios', descricao: 'Por forma de pagamento' },
+  'rel-reservados': { grupo: 'Relatórios', descricao: 'Reservados' },
+  'rel-tickets-promotor': { grupo: 'Relatórios', descricao: 'Tickets de promotor' },
+  'rel-fechamento': { grupo: 'Relatórios', descricao: 'Fechamento financeiro' },
+  'rel-vendedor': { grupo: 'Relatórios', descricao: 'Por vendedor' },
+  'rel-cliente': { grupo: 'Relatórios', descricao: 'Por cliente' },
+  'imprimir-tickets-promotor': { grupo: 'Tickets', descricao: 'Imprimir tickets de promotor' },
+  'receber-tickets-promotor': { grupo: 'Tickets', descricao: 'Receber tickets de promotor' },
+  'cancelar-tickets-promotor': { grupo: 'Tickets', descricao: 'Cancelar tickets de promotor' },
+  'imprimir-cortesias': { grupo: 'Tickets', descricao: 'Imprimir cortesias' },
+};
+
+export const todasPermissoesEvento = Object.values(PermissoesEvento) as PermissaoEvento[];

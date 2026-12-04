@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { useTemPermissao } from '../../lib/sessao';
+import { useSessao, useTemPermissao } from '../../lib/sessao';
 import { dataCurta } from '../../lib/datas';
 import { MensagemErro } from '../../components/ui';
 import { StatusEventoSelo } from './StatusEventoSelo';
@@ -11,21 +11,26 @@ import { SiteAba } from './abas/SiteAba';
 import { ClassificacaoAba } from './abas/ClassificacaoAba';
 import { ProdutoresAba } from './abas/ProdutoresAba';
 import { LogEventoAba } from './abas/LogEventoAba';
+import { ImagensAba } from './abas/ImagensAba';
+import { DocumentacaoAba } from './abas/DocumentacaoAba';
+import { LogProdutoresAba } from './abas/LogProdutoresAba';
 import type { Evento } from './tipos';
 
 // Abas na mesma ordem do Sige. As que dependem de fases seguintes aparecem marcadas.
+// interno: escondida do usuário de produtor. permissao: exige a permissão global.
 const abas = [
   { id: 'cadastro', titulo: 'Cadastro' },
-  { id: 'imagens', titulo: 'Imagens', fase: '4b' },
+  { id: 'imagens', titulo: 'Imagens' },
   { id: 'informacoes', titulo: 'Informações' },
   { id: 'site', titulo: 'Site' },
   { id: 'classificacao', titulo: 'Classificação' },
   { id: 'produtores', titulo: 'Produtores' },
-  { id: 'documentacao', titulo: 'Documentação', fase: '4b' },
+  { id: 'documentacao', titulo: 'Documentação', interno: true },
   { id: 'estrutura', titulo: 'Estrutura', fase: '5' },
   { id: 'venda-rapida', titulo: 'Venda Rápida', fase: '5' },
   { id: 'agendamentos', titulo: 'Agendamentos', fase: '12' },
-  { id: 'log', titulo: 'Log' },
+  { id: 'log', titulo: 'Log', interno: true, permissao: 'auditoria.ver' },
+  { id: 'log-produtores', titulo: 'Log Produtores', interno: true, permissao: 'auditoria.ver' },
 ] as const;
 
 export interface AbaEventoProps {
@@ -36,10 +41,15 @@ export interface AbaEventoProps {
 export function EventoFormPage() {
   const { id, aba = 'cadastro' } = useParams();
   const tem = useTemPermissao();
-  const podeEditar = tem('eventos.editar');
+  const produtor = useSessao()?.usuario.tipo === 'PRODUTOR';
+  // O usuário de produtor só consulta o cadastro; age pelas permissões por evento.
+  const podeEditar = tem('eventos.editar') && !produtor;
+  const visiveis = abas.filter(
+    (a) => !('interno' in a && produtor) && !('permissao' in a && !tem(a.permissao)),
+  );
   const consulta = useQuery({ queryKey: ['evento', Number(id)], queryFn: () => api<Evento>(`/eventos/${id}`) });
   const e = consulta.data;
-  const atual = abas.find((a) => a.id === aba) ?? abas[0];
+  const atual = visiveis.find((a) => a.id === aba) ?? visiveis[0];
 
   return (
     <div>
@@ -58,7 +68,7 @@ export function EventoFormPage() {
           </p>
 
           <div className="mt-4 flex flex-wrap gap-1 border-b">
-            {abas.map((a) => (
+            {visiveis.map((a) => (
               <Link
                 key={a.id}
                 to={`/eventos/${e.id}/${a.id}`}
@@ -86,7 +96,10 @@ export function EventoFormPage() {
                 {atual.id === 'site' && <SiteAba evento={e} podeEditar={podeEditar} />}
                 {atual.id === 'classificacao' && <ClassificacaoAba evento={e} podeEditar={podeEditar} />}
                 {atual.id === 'produtores' && <ProdutoresAba evento={e} podeEditar={podeEditar} />}
+                {atual.id === 'imagens' && <ImagensAba evento={e} podeEditar={podeEditar} />}
+                {atual.id === 'documentacao' && <DocumentacaoAba evento={e} podeEditar={podeEditar} />}
                 {atual.id === 'log' && <LogEventoAba evento={e} podeEditar={podeEditar} />}
+                {atual.id === 'log-produtores' && <LogProdutoresAba evento={e} podeEditar={podeEditar} />}
               </div>
             )}
           </div>

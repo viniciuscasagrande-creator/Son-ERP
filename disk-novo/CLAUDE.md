@@ -72,6 +72,16 @@ Leia-o antes de implementar uma fase nova.
   Painel: `features/eventos/` (pesquisa + `/eventos/:id/:aba`), editor visual Tiptap em
   `components/EditorTexto.tsx`, log genérico em `components/LogEntidade.tsx`.
 - Grupos de eventos são um cadastro base (Configuração).
-- Próximo: fase 4b (Imagens e Documentação com upload — disco local em dev, S3/R2 depois —,
-  responsáveis do produtor com permissões por evento e visibilidade só dos eventos dele, log de produtores).
+- Fase 4b: Imagens (galeria com principal + banners, ordem), Documentação (anexos com status,
+  nunca apagados), responsáveis do produtor com as 23 permissões por evento (`PermissoesEvento` em
+  shared, gravadas em `EventoResponsavel.permissoes`) e Log Produtores.
+- Arquivos: `src/armazenamento/` (pasta local `apps/api/armazenamento/`, fora do git; trocar por S3/R2
+  antes de hospedar). Chave `publico/...` = servida sem login em `/api/arquivos/...`; `privado/...` = só
+  por rota com permissão, sempre como download. O tipo é conferido pelos bytes (`tipos-arquivo.ts`),
+  nunca pela extensão. Upload: `FileInterceptor('arquivo')` + `enviarArquivo()`/`baixar()` no painel.
+- Usuário do produtor (regra 9): `Usuario.tipo = PRODUTOR` + `produtorId` (vai no token como
+  `tipoUsuario`). Ele só vê os eventos em que é responsável (`EventosService.ver/pesquisar`), não vê
+  observações internas nem documentação e não altera o evento (`exigirInterno()`). Ao criar funções da
+  fase 5 em diante, confira a permissão por evento dele. Perfil sugerido no seed: "Produtor".
+- Próximo: fase 5 (Estrutura do evento: setores/lugares, lotes e preços; Venda Rápida).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.

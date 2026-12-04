@@ -14,7 +14,15 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { ClassificacoesEtarias, FormaVenda, StatusEvento, TipoModalidade } from '@disk/shared';
+import {
+  ClassificacoesEtarias,
+  FormaVenda,
+  StatusDocumento,
+  StatusEvento,
+  TipoImagemEvento,
+  TipoModalidade,
+  todasPermissoesEvento,
+} from '@disk/shared';
 import { PaginacaoDto } from '../common/paginacao';
 
 const preenchido = (_: object, v: unknown) => v !== null && v !== '' && v !== undefined;
@@ -60,6 +68,11 @@ export class ItemComDataLimiteDto {
   @Type(() => Number) @IsInt() id: number;
   @IsOptional() @Transform(dataOuNulo) @ValidateIf(preenchido) @IsDateString({}, { message: 'Data limite inválida' })
   dataLimite?: string | null;
+}
+
+export class EventoResponsavelDto {
+  @Type(() => Number) @IsInt() usuarioId: number;
+  @IsArray() @IsIn(todasPermissoesEvento, { each: true, message: 'Permissão por evento desconhecida' }) permissoes: string[];
 }
 
 export class EventoProdutorDto {
@@ -123,4 +136,31 @@ export class AtualizarEventoDto {
   @IsOptional() @IsArray() @Type(() => Number) @IsInt({ each: true }) generos?: number[];
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => EventoProdutorDto)
   produtores?: EventoProdutorDto[];
+
+  /** Responsáveis do produtor e suas permissões neste evento (substitui a lista atual). */
+  @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => EventoResponsavelDto)
+  responsaveis?: EventoResponsavelDto[];
+}
+
+export class TipoImagemDto {
+  @IsOptional() @IsIn(Object.values(TipoImagemEvento)) tipo?: TipoImagemEvento;
+}
+
+export class AtualizarImagemDto {
+  @IsOptional() @IsBoolean() principal?: boolean;
+}
+
+export class OrdemImagensDto {
+  @IsArray() @Type(() => Number) @IsInt({ each: true }) ids: number[];
+}
+
+export class EnviarDocumentoDto {
+  @IsOptional() @IsString() @MaxLength(200) nome?: string;
+  @IsOptional() @IsString() @MaxLength(2000) comentario?: string;
+}
+
+export class AtualizarDocumentoDto {
+  @IsOptional() @IsString() @MaxLength(200) nome?: string;
+  @IsOptional() @IsString() @MaxLength(2000) comentario?: string | null;
+  @IsOptional() @IsIn(Object.values(StatusDocumento)) status?: StatusDocumento;
 }

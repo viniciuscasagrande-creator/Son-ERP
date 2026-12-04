@@ -17,6 +17,8 @@ export interface PayloadAcesso {
   perfil: string;
   permissoes: string[];
   trocarSenha: boolean;
+  tipoUsuario: 'INTERNO' | 'PRODUTOR';
+  produtorId: number | null;
   tipo: 'acesso';
 }
 
@@ -54,6 +56,9 @@ export class AuthGuard implements CanActivate {
       perfil: payload.perfil,
       permissoes: payload.permissoes,
       trocarSenha: payload.trocarSenha,
+      // Tokens emitidos antes da fase 4b não têm o tipo: são da equipe interna.
+      tipoUsuario: payload.tipoUsuario ?? 'INTERNO',
+      produtorId: payload.produtorId ?? null,
     };
     req.usuario = usuario;
     contexto.definirUsuario(usuario);

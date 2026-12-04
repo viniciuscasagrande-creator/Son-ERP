@@ -13,24 +13,33 @@ const rotulos: Record<string, string> = {
   promocao1: 'Promoção 1', promocao2: 'Promoção 2', videoUrl: 'Vídeo', acessoSomentePorLink: 'Acesso somente por link',
   preVendaAtiva: 'Pré-venda ativa', preVendaMascara: 'Máscara da pré-venda', preVendaFim: 'Fim da pré-venda',
   pontosVenda: 'Pontos de venda', formasPagamento: 'Formas de pagamento', modosEntrega: 'Modos de entrega',
-  generos: 'Gêneros', produtores: 'Produtores',
+  generos: 'Gêneros', produtores: 'Produtores', imagensGaleria: 'Imagens da galeria', imagensBanner: 'Banners',
 };
 const camposModalidade: Record<string, string> = {
   tipo: 'tipo', percentualPreco: '% do preço', percentualMaximo: 'cota máxima', taxaPorDentro: 'taxa por dentro',
   habilitada: 'habilitada', ordem: 'ordem',
 };
 
-function rotulo(campo: string) {
+const camposDocumento: Record<string, string> = { nome: 'nome', comentario: 'comentário', status: 'status' };
+
+export function rotulo(campo: string) {
   const m = campo.match(/^modalidade (.+)\.(\w+)$/);
   if (m) return `Modalidade ${m[1]} · ${camposModalidade[m[2]] ?? m[2]}`;
+  const d = campo.match(/^documento #(\d+)\.(\w+)$/);
+  if (d) return `Documento ${d[1]} · ${camposDocumento[d[2]] ?? d[2]}`;
+  const r = campo.match(/^responsavel (.+)$/);
+  if (r) return `Responsável ${r[1]}`;
   return rotulos[campo] ?? campo;
 }
 
-const acoes = Object.fromEntries(
-  Object.entries(StatusEventoRotulo).map(([s, r]) => [`STATUS_${s as StatusEvento}`, `Status: ${r}`]),
-);
+export const acoes: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(StatusEventoRotulo).map(([s, r]) => [`STATUS_${s as StatusEvento}`, `Status: ${r}`])),
+  IMAGEM_ENVIAR: 'Imagem enviada',
+  IMAGEM_REMOVER: 'Imagem removida',
+  DOCUMENTO_ENVIAR: 'Documento anexado',
+};
 
-const valores: Record<string, string> = { ...StatusEventoRotulo, ...FormaVendaRotulo, ...TipoModalidadeRotulo };
+export const valores: Record<string, string> = { ...StatusEventoRotulo, ...FormaVendaRotulo, ...TipoModalidadeRotulo };
 
 export function LogEventoAba({ evento }: AbaEventoProps) {
   return <LogEntidade entidade="Evento" id={evento.id} rotuloCampo={rotulo} acoes={acoes} valores={valores} />;

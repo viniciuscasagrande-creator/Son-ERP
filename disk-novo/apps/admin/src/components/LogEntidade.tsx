@@ -21,6 +21,8 @@ export function LogEntidade({
   rotuloCampo = (c) => c,
   acoes = {},
   valores = {},
+  rota,
+  vazio = 'Nenhum registro.',
 }: {
   entidade: string;
   id: number;
@@ -28,10 +30,14 @@ export function LogEntidade({
   acoes?: Record<string, string>;
   /** Tradução de valores de enum (ex.: PARA_VENDA → "Para venda"). */
   valores?: Record<string, string>;
+  /** Outra origem com o mesmo formato (ex.: log só dos produtores do evento). */
+  rota?: string;
+  vazio?: string;
 }) {
+  const caminho = rota ?? `/auditoria?entidade=${entidade}&entidadeId=${id}&pageSize=200`;
   const log = useQuery({
-    queryKey: ['auditoria', entidade, id],
-    queryFn: () => api<Pagina<LinhaLog>>(`/auditoria?entidade=${entidade}&entidadeId=${id}&pageSize=200`),
+    queryKey: ['auditoria', entidade, id, ...(rota ? [rota] : [])],
+    queryFn: () => api<Pagina<LinhaLog>>(caminho),
   });
   const nomeAcao = (a: string) => acoes[a] ?? acoesPadrao[a] ?? a;
 
@@ -59,7 +65,7 @@ export function LogEntidade({
               </tr>
             ))}
             {log.data?.itens.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-suave">Nenhum registro.</td></tr>
+              <tr><td colSpan={6} className="px-3 py-6 text-center text-suave">{vazio}</td></tr>
             )}
           </tbody>
         </table>

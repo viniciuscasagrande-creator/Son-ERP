@@ -1,10 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import sanitizeHtml from 'sanitize-html';
-import { erroPercentualModalidade, gerarSlug, slugValido } from '@disk/shared';
+import { erroPercentualModalidade, gerarSlug, PermissoesEventoInfo, slugValido, StatusDocumentoRotulo, type PermissaoEvento } from '@disk/shared';
+import { contexto } from '../common/contexto';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { AtualizarEventoDto, CriarEventoDto, EventoModalidadeDto, PesquisarEventosDto } from './eventos.dto';
+import { AtualizarEventoDto, CriarEventoDto, EventoModalidadeDto, EventoResponsavelDto, PesquisarEventosDto } from './eventos.dto';
 
 const incluirDetalhe = {
   local: { select: { id: true, nome: true, cidade: true, uf: true } },
@@ -15,12 +16,21 @@ const incluirDetalhe = {
   modosEntrega: { include: { modoEntrega: { select: { id: true, nome: true, tipo: true } } } },
   generos: { include: { genero: { select: { id: true, nome: true } } } },
   produtores: { include: { produtor: { select: { id: true, nomeFantasia: true, sigla: true } } } },
+  responsaveis: {
+    include: {
+      usuario: { select: { id: true, nome: true, login: true, ativo: true } },
+      produtor: { select: { id: true, nomeFantasia: true } },
+    },
+    orderBy: { id: 'asc' },
+  },
+  imagens: { orderBy: [{ tipo: 'asc' }, { ordem: 'asc' }, { id: 'asc' }] },
+  documentos: { orderBy: { id: 'desc' } },
 } satisfies Prisma.EventoInclude;
 
-type EventoDetalhe = Prisma.EventoGetPayload<{ include: typeof incluirDetalhe }>;
+export type EventoDetalhe = Prisma.EventoGetPayload<{ include: typeof incluirDetalhe }>;
 
 const CAMPOS_DATA = ['dataShow', 'aberturaCasa', 'inicioVenda', 'fimVenda', 'preVendaFim'] as const;
-const LISTAS = ['modalidades', 'pontosVenda', 'formasPagamento', 'modosEntrega', 'generos', 'produtores'] as const;
+const LISTAS = ['modalidades', 'pontosVenda', 'formasPagamento', 'modosEntrega', 'generos', 'produtores', 'responsaveis'] as const;
 const CAMPOS_MODALIDADE = ['tipo', 'percentualPreco', 'percentualMaximo', 'taxaPorDentro', 'habilitada', 'ordem'] as const;
 
 /** HTML do editor visual: só formatação de texto e links (nada de script, estilo ou imagem externa). */
@@ -59,8 +69,25 @@ function retrato(e: EventoDetalhe): Record<string, unknown> {
   for (const m of e.modalidades) {
     for (const c of CAMPOS_MODALIDADE) r[`modalidade ${m.nome}.${c}`] = m[c];
   }
+  for (const resp of e.responsaveis) {
+    const flags = resp.permissoes.map((p) => {
+      const info = PermissoesEventoInfo[p as PermissaoEvento];
+      return !info ? p : info.grupo === 'Evento' ? info.descricao : `${info.grupo}: ${info.descricao}`;
+    });
+    r[`responsavel ${resp.usuario.login}`] = `${resp.produtor.nomeFantasia}: ${flags.length ? flags.sort().join(', ') : 'sem permissões'}`;
+  }
+  const img = (i: EventoDetalhe['imagens'][number]) => `${i.nomeOriginal}${i.principal ? ' (principal)' : ''}`;
+  r.imagensGaleria = juntarEmOrdem(e.imagens.filter((i) => i.tipo === 'GALERIA').map(img));
+  r.imagensBanner = juntarEmOrdem(e.imagens.filter((i) => i.tipo === 'BANNER').map(img));
+  for (const d of e.documentos) {
+    r[`documento #${d.id}.nome`] = d.nome;
+    r[`documento #${d.id}.comentario`] = d.comentario;
+    r[`documento #${d.id}.status`] = StatusDocumentoRotulo[d.status];
+  }
   return r;
 }
+
+const juntarEmOrdem = (itens: string[]) => (itens.length ? itens.join(', ') : null);
 
 const limpar = (v: unknown) => {
   if (typeof v !== 'string') return v;
@@ -77,6 +104,9 @@ export class EventosService {
 
   async pesquisar(f: PesquisarEventosDto) {
     const where: Prisma.EventoWhereInput = { status: f.status, localId: f.localId };
+    // Regra 9: o produtor só enxerga os eventos em que é responsável.
+    const u = contexto.atual().usuario;
+    if (u?.tipoUsuario === 'PRODUTOR') where.responsaveis = { some: { usuarioId: u.id } };
     if (f.codigo) {
       const n = Number(f.codigo) || -1;
       where.OR = [{ id: n }, { codigoLegado: n }];
@@ -110,6 +140,64 @@ export class EventosService {
     return { itens, total, page: f.page, pageSize: f.pageSize };
   }
 
+  /** Detalhe para a tela. O produtor só vê evento em que é responsável e não vê dados internos. */
+  async ver(id: number) {
+    const e = await this.buscar(id);
+    const u = contexto.atual().usuario;
+    if (u?.tipoUsuario !== 'PRODUTOR') return e;
+    const meu = e.responsaveis.find((r) => r.usuarioId === u.id);
+    if (!meu) throw new NotFoundException('Evento não encontrado');
+    return { ...e, obsInternas: null, documentos: [], responsaveis: [meu] };
+  }
+
+  /** Confere se o usuário logado pode ver o evento (404 se não puder, para não revelar que existe). */
+  async garantirAcesso(id: number) {
+    await this.ver(id);
+  }
+
+  /** Por enquanto só a equipe interna altera eventos; o produtor age pelas permissões por evento. */
+  exigirInterno() {
+    if (contexto.atual().usuario?.tipoUsuario === 'PRODUTOR') {
+      throw new ForbiddenException('Acesso de produtor não pode alterar o cadastro do evento');
+    }
+  }
+
+  /** Grava no log a diferença entre o retrato de antes e o atual (para imagens, documentos...). */
+  async registrarMudanca(tx: Prisma.TransactionClient, id: number, antes: EventoDetalhe, acao: string) {
+    const depois = await this.buscar(id, tx);
+    await this.auditoria.registrar({ acao, entidade: 'Evento', entidadeId: id, antes: retrato(antes), depois: retrato(depois), tx });
+    return depois;
+  }
+
+  /**
+   * Usuários de produtor (ativos) que podem ser responsáveis: os dos produtores ligados ao evento,
+   * ou os da lista `produtores` (a tela ainda não salva).
+   */
+  async responsaveisDisponiveis(id: number, produtores?: number[]) {
+    const e = await this.buscar(id);
+    const ids = produtores ?? e.produtores.map((p) => p.produtorId);
+    return this.prisma.usuario.findMany({
+      where: { tipo: 'PRODUTOR', ativo: true, produtorId: { in: ids } },
+      select: { id: true, nome: true, login: true, produtor: { select: { id: true, nomeFantasia: true } } },
+      orderBy: { nome: 'asc' },
+    });
+  }
+
+  /** "Log Produtores": o que os usuários de produtor fizeram neste evento. */
+  async logProdutores(id: number, page: number, pageSize: number) {
+    await this.buscar(id);
+    const where: Prisma.AuditLogWhereInput = {
+      entidade: 'Evento',
+      entidadeId: String(id),
+      usuarioId: { in: (await this.prisma.usuario.findMany({ where: { tipo: 'PRODUTOR' }, select: { id: true } })).map((u) => u.id) },
+    };
+    const [itens, total] = await this.prisma.$transaction([
+      this.prisma.auditLog.findMany({ where, orderBy: { id: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+    return { itens: itens.map((i) => ({ ...i, id: i.id.toString() })), total, page, pageSize };
+  }
+
   async buscar(id: number, tx: Prisma.TransactionClient = this.prisma) {
     const e = await tx.evento.findUnique({ where: { id }, include: incluirDetalhe });
     if (!e) throw new NotFoundException('Evento não encontrado');
@@ -121,6 +209,7 @@ export class EventosService {
    * e modos de entrega ativos do catálogo (o usuário desmarca o que não vale para este evento).
    */
   async criar(dto: CriarEventoDto) {
+    this.exigirInterno();
     const local = await this.prisma.local.findUnique({ where: { id: dto.localId } });
     if (!local || !local.ativo) throw new BadRequestException('Local não encontrado ou inativo');
     const nome = dto.nome.trim();
@@ -168,6 +257,7 @@ export class EventosService {
   }
 
   async atualizar(id: number, dto: AtualizarEventoDto) {
+    this.exigirInterno();
     const antes = await this.buscar(id);
     const dados = await this.prepararCampos(id, dto, antes);
     if (dto.modalidades) this.validarModalidades(dto.modalidades);
@@ -295,6 +385,43 @@ export class EventosService {
         data: dto.produtores.map((p, i) => ({ eventoId, produtorId: p.id, principal: temPrincipal ? !!p.principal : i === 0 })),
       });
     }
+    const produtoresFinais = dto.produtores ? dto.produtores.map((p) => p.id) : antes.produtores.map((p) => p.produtorId);
+    if (dto.responsaveis) {
+      await this.salvarResponsaveis(tx, eventoId, dto.responsaveis, produtoresFinais);
+    } else if (dto.produtores) {
+      // Produtor saiu do evento: os usuários dele deixam de ser responsáveis.
+      await tx.eventoResponsavel.deleteMany({ where: { eventoId, produtorId: { notIn: produtoresFinais } } });
+    }
+  }
+
+  private async salvarResponsaveis(
+    tx: Prisma.TransactionClient,
+    eventoId: number,
+    lista: EventoResponsavelDto[],
+    produtores: number[],
+  ) {
+    const ids = lista.map((r) => r.usuarioId);
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('Responsável repetido');
+    const usuarios = await tx.usuario.findMany({ where: { id: { in: ids } } });
+    for (const r of lista) {
+      const u = usuarios.find((x) => x.id === r.usuarioId);
+      if (!u || u.tipo !== 'PRODUTOR' || !u.produtorId) {
+        throw new BadRequestException('Responsável precisa ser um usuário do tipo Produtor');
+      }
+      if (!u.ativo) throw new BadRequestException(`O usuário ${u.login} está inativo`);
+      if (!produtores.includes(u.produtorId)) {
+        throw new BadRequestException(`O produtor do usuário ${u.login} não está ligado a este evento`);
+      }
+    }
+    await tx.eventoResponsavel.deleteMany({ where: { eventoId } });
+    await tx.eventoResponsavel.createMany({
+      data: lista.map((r) => ({
+        eventoId,
+        usuarioId: r.usuarioId,
+        produtorId: usuarios.find((x) => x.id === r.usuarioId)!.produtorId!,
+        permissoes: [...new Set(r.permissoes)],
+      })),
+    });
   }
 
   /** Evento à venda precisa ter o mínimo para vender. Vale também ao editar um evento que já está à venda. */

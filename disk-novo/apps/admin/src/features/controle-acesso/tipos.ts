@@ -1,3 +1,5 @@
+import type { TipoUsuario } from '@disk/shared';
+
 export interface Perfil {
   id: number;
   nome: string;
@@ -15,6 +17,9 @@ export interface Usuario {
   ultimoAcesso: string | null;
   perfilId: number;
   perfil: { id: number; nome: string };
+  tipo: TipoUsuario;
+  produtorId: number | null;
+  produtor: { id: number; nomeFantasia: string } | null;
   criadoEm: string;
 }
 

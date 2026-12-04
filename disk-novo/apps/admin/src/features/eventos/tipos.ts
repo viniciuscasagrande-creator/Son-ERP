@@ -1,4 +1,4 @@
-import type { FormaVenda, StatusEvento, TipoModalidade } from '@disk/shared';
+import type { FormaVenda, StatusDocumento, StatusEvento, TipoImagemEvento, TipoModalidade } from '@disk/shared';
 
 export interface EventoResumo {
   id: number;
@@ -59,6 +59,41 @@ export interface Evento extends EventoResumo {
   modosEntrega: (ComDataLimite & { modoEntrega: { id: number; nome: string } })[];
   generos: { genero: { id: number; nome: string } }[];
   produtores: { principal: boolean; produtor: { id: number; nomeFantasia: string; sigla: string | null } }[];
+  responsaveis: EventoResponsavel[];
+  imagens: EventoImagem[];
+  documentos: EventoDocumento[];
+}
+
+export interface EventoResponsavel {
+  id: number;
+  usuarioId: number;
+  produtorId: number;
+  permissoes: string[];
+  usuario: { id: number; nome: string; login: string; ativo: boolean };
+  produtor: { id: number; nomeFantasia: string };
+}
+
+export interface EventoImagem {
+  id: number;
+  tipo: TipoImagemEvento;
+  principal: boolean;
+  ordem: number;
+  chave: string;
+  nomeOriginal: string;
+  tamanho: number;
+  largura: number | null;
+  altura: number | null;
+}
+
+export interface EventoDocumento {
+  id: number;
+  nome: string;
+  comentario: string | null;
+  status: StatusDocumento;
+  nomeArquivo: string;
+  tamanho: number;
+  enviadoPor: string | null;
+  criadoEm: string;
 }
 
 /** Item de cadastro base usado nas listas de seleção. */

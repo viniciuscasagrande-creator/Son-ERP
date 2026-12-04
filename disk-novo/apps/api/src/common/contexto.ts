@@ -10,6 +10,9 @@ export interface UsuarioReq {
   perfil: string;
   permissoes: string[];
   trocarSenha: boolean;
+  /** PRODUTOR só enxerga os eventos em que é responsável. */
+  tipoUsuario: 'INTERNO' | 'PRODUTOR';
+  produtorId: number | null;
 }
 
 interface Contexto {

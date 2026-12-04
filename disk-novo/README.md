@@ -98,7 +98,13 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 
 | `GET /api/eventos?codigo=&nome=&localId=&cidade=&status=&de=&ate=`, `GET /api/eventos/:id` | `eventos.ver` |
 |---|---|
-| `POST /api/eventos` (nome, localId, dataShow, grupoId), `PATCH /api/eventos/:id` (parcial) | `eventos.editar` |
+| `POST /api/eventos` (nome, localId, dataShow, grupoId), `PATCH /api/eventos/:id` (parcial, inclui `responsaveis`) | `eventos.editar` |
+| `POST /api/eventos/:id/imagens` (multipart `arquivo`, `tipo`), `PATCH`/`DELETE .../imagens/:imagemId`, `PUT .../imagens/ordem` | `eventos.editar` |
+| `POST /api/eventos/:id/documentos` (multipart `arquivo`, `nome`, `comentario`), `PATCH .../documentos/:documentoId` | `eventos.editar` |
+| `GET /api/eventos/:id/documentos/:documentoId/arquivo` (download) | `eventos.ver`, só equipe interna |
+| `GET /api/eventos/:id/responsaveis-disponiveis?produtores=1,2` | `eventos.editar` |
+| `GET /api/eventos/:id/log-produtores` | `auditoria.ver` |
+| `GET /api/arquivos/publico/...` (imagens do site) | público |
 
 ## Clientes (fase 2)
 
@@ -136,6 +142,16 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
   Estrutura e Venda Rápida na fase 5.
 - Para colocar **à venda** o evento precisa de início das vendas, uma modalidade habilitada, um ponto de venda,
   uma forma de pagamento e um modo de entrega.
+
+## Imagens, documentação e acesso do produtor (fase 4b)
+
+- **Imagens**: galeria (a principal vai para a vitrine do site) e banners; JPG, PNG, WebP ou GIF até 5 MB.
+- **Documentação**: anexos internos (PDF, imagem, Word, Excel, ZIP até 20 MB) com comentário e status
+  Pendente / Aprovado / Recusado. Não se apagam.
+- **Acesso do produtor**: em Controle de Acesso, crie o usuário com tipo **Produtor**, escolha o produtor
+  e o perfil "Produtor". Na aba Produtores do evento, adicione-o como responsável e marque as permissões.
+  Ele só enxerga os eventos em que é responsável.
+- Em desenvolvimento os arquivos ficam em `apps/api/armazenamento/` (variável `ARMAZENAMENTO_DIR`).
 
 ## Tema claro e escuro
 

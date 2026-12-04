@@ -9,3 +9,6 @@ coverage/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# Arquivos enviados em desenvolvimento (imagens e documentos)
+disk-novo/apps/api/armazenamento/

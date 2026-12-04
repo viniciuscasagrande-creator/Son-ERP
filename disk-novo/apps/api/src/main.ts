@@ -6,10 +6,12 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
-  app.enableCors({ origin: ['http://localhost:5173'], credentials: true });
+  // Em produção o painel chama a API pelo mesmo domínio (proxy); CORS_ORIGEM libera outras origens.
+  const origens = (process.env.CORS_ORIGEM ?? 'http://localhost:5173').split(',').map((o) => o.trim());
+  app.enableCors({ origin: origens, credentials: true });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   const port = Number(process.env.PORT ?? 3000);
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   console.log(`API rodando em http://localhost:${port}/api`);
 }
 bootstrap();

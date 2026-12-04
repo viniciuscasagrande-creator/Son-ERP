@@ -27,6 +27,9 @@ const campos = {
   ultimoAcesso: true,
   perfilId: true,
   perfil: { select: { id: true, nome: true } },
+  tipo: true,
+  produtorId: true,
+  produtor: { select: { id: true, nomeFantasia: true } },
   criadoEm: true,
 } satisfies Prisma.UsuarioSelect;
 
@@ -38,7 +41,7 @@ export class UsuariosService {
   ) {}
 
   async pesquisar(f: PesquisarUsuariosDto) {
-    const where: Prisma.UsuarioWhereInput = { ativo: f.ativo };
+    const where: Prisma.UsuarioWhereInput = { ativo: f.ativo, tipo: f.tipo, produtorId: f.produtorId };
     if (f.busca) {
       where.OR = [
         { nome: { contains: f.busca, mode: 'insensitive' } },
@@ -67,7 +70,8 @@ export class UsuariosService {
 
   async criar(dto: CriarUsuarioDto) {
     await this.garantirPerfil(dto.perfilId);
-    const { senha, ...dados } = dto;
+    const { senha, ...resto } = dto;
+    const dados = { ...resto, ...(await this.tipoEProdutor(resto.tipo ?? 'INTERNO', resto.produtorId ?? null)) };
     try {
       return await this.prisma.$transaction(async (tx) => {
         const u = await tx.usuario.create({
@@ -94,6 +98,13 @@ export class UsuariosService {
       throw new BadRequestException('Você não pode inativar o próprio usuário');
     }
     if (dto.perfilId) await this.garantirPerfil(dto.perfilId);
+    const mudouAcesso = (dto.tipo !== undefined && dto.tipo !== antes.tipo) || (dto.produtorId !== undefined && dto.produtorId !== antes.produtorId);
+    if (dto.tipo !== undefined || dto.produtorId !== undefined) {
+      Object.assign(dto, await this.tipoEProdutor(dto.tipo ?? antes.tipo, dto.produtorId === undefined ? antes.produtorId : dto.produtorId));
+    }
+    if (mudouAcesso && id === contexto.atual().usuario?.id) {
+      throw new BadRequestException('Você não pode mudar o tipo de acesso do próprio usuário');
+    }
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -102,7 +113,8 @@ export class UsuariosService {
           data: {
             ...dto,
             // Inativar derruba as sessões abertas do usuário.
-            ...(dto.ativo === false && antes.ativo ? { versaoToken: { increment: 1 } } : {}),
+            // Mudar o tipo de acesso também (o token antigo carrega o tipo).
+            ...((dto.ativo === false && antes.ativo) || mudouAcesso ? { versaoToken: { increment: 1 } } : {}),
           },
           select: campos,
         });
@@ -141,6 +153,15 @@ export class UsuariosService {
       });
     });
     return { ok: true };
+  }
+
+  /** Usuário de produtor precisa do produtor; usuário interno não tem produtor. */
+  private async tipoEProdutor(tipo: 'INTERNO' | 'PRODUTOR', produtorId: number | null) {
+    if (tipo === 'INTERNO') return { tipo, produtorId: null };
+    if (!produtorId) throw new BadRequestException('Informe o produtor deste usuário');
+    const p = await this.prisma.produtor.findUnique({ where: { id: produtorId } });
+    if (!p || !p.ativo) throw new BadRequestException('Produtor não encontrado ou inativo');
+    return { tipo, produtorId };
   }
 
   private async garantirPerfil(perfilId: number) {

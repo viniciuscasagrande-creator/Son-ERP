@@ -126,6 +126,8 @@ export class AuthService {
       permissoes: u.perfil.permissoes,
       trocarSenha: u.trocarSenha,
       tema: u.tema,
+      tipo: u.tipo,
+      produtorId: u.produtorId,
     };
   }
 
@@ -148,6 +150,8 @@ export class AuthService {
       perfil: u.perfil.nome,
       permissoes: u.perfil.permissoes,
       trocarSenha: u.trocarSenha,
+      tipoUsuario: u.tipo,
+      produtorId: u.produtorId,
       tipo: 'acesso',
     };
     const refresh: PayloadRefresh = { sub: u.id, versao: u.versaoToken, tipo: 'refresh' };

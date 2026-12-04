@@ -44,7 +44,9 @@ Custo zero e sem cartão de crédito. O Render não tem região no Brasil, mas a
    - Start: `node apps/api/dist/main.js`, com health check em `/api/health`
    - Variáveis: `NODE_VERSION=22`, `NODE_ENV=production`, `DATABASE_URL` (Neon), `JWT_SECRET` e
      `JWT_REFRESH_SECRET` (valores longos e aleatórios), `SEED_ADMIN_SENHA`
-   - Ajuste no código antes: o CORS da API aceita só `localhost:5173` (`src/main.ts`), então é preciso ler a origem de uma variável.
+   - CORS: com o proxy do painel não é preciso; para outra origem use `CORS_ORIGEM` (lista separada por vírgula).
+   - Antes de subir: trocar o armazenamento local de imagens e documentos (`src/armazenamento/`) por R2,
+     porque o disco do plano grátis é apagado a cada deploy.
 3. **Painel** (Render, New > Static Site, mesmo repositório):
    - Root Directory: `disk-novo`
    - Build: `corepack enable && pnpm install --frozen-lockfile && pnpm --filter @disk/shared build && pnpm --filter @disk/admin build`

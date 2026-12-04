@@ -20,23 +20,28 @@ enum TemaUsuario {
 }
 
 model Usuario {
-  id           Int                 @id @default(autoincrement())
-  nome         String
-  login        String              @unique
-  email        String?             @unique
-  senhaHash    String
-  ativo        Boolean             @default(true)
+  id            Int                 @id @default(autoincrement())
+  nome          String
+  login         String              @unique
+  email         String?             @unique
+  senhaHash     String
+  ativo         Boolean             @default(true)
   // true = precisa trocar a senha no próximo login (usuário novo ou senha redefinida).
-  trocarSenha  Boolean             @default(true)
+  trocarSenha   Boolean             @default(true)
   // Muda a cada troca de senha ou inativação; invalida refresh tokens antigos.
-  versaoToken  Int                 @default(0)
-  ultimoAcesso DateTime?
-  tema         TemaUsuario         @default(SISTEMA)
-  perfilId     Int
-  perfil       Perfil              @relation(fields: [perfilId], references: [id])
-  comentarios  ClienteComentario[]
-  criadoEm     DateTime            @default(now())
-  atualizadoEm DateTime            @updatedAt
+  versaoToken   Int                 @default(0)
+  ultimoAcesso  DateTime?
+  tema          TemaUsuario         @default(SISTEMA)
+  // PRODUTOR = acesso do produtor: só vê os eventos em que é responsável (regra 9).
+  tipo          TipoUsuario         @default(INTERNO)
+  produtorId    Int?
+  produtor      Produtor?           @relation(fields: [produtorId], references: [id])
+  responsavelEm EventoResponsavel[]
+  perfilId      Int
+  perfil        Perfil              @relation(fields: [perfilId], references: [id])
+  comentarios   ClienteComentario[]
+  criadoEm      DateTime            @default(now())
+  atualizadoEm  DateTime            @updatedAt
 }
 
 model Perfil {
@@ -199,12 +204,14 @@ model Local {
 
 /// Empresa ou pessoa que produz o evento e recebe o repasse.
 model Produtor {
-  id           Int              @id @default(autoincrement())
-  codigoLegado Int?             @unique
+  usuarios     Usuario[]
+  responsaveis EventoResponsavel[]
+  id           Int                 @id @default(autoincrement())
+  codigoLegado Int?                @unique
   razaoSocial  String
   nomeFantasia String
   sigla        String? // ex.: DCSET
-  documento    String?          @unique // CPF ou CNPJ, só dígitos
+  documento    String?             @unique // CPF ou CNPJ, só dígitos
   email        String?
   telefone     String?
   banco        String?
@@ -213,10 +220,10 @@ model Produtor {
   tipoConta    TipoConta?
   chavePix     String?
   observacoes  String?
-  ativo        Boolean          @default(true)
+  ativo        Boolean             @default(true)
   eventos      EventoProdutor[]
-  criadoEm     DateTime         @default(now())
-  atualizadoEm DateTime         @updatedAt
+  criadoEm     DateTime            @default(now())
+  atualizadoEm DateTime            @updatedAt
 
   @@index([nomeFantasia])
   @@index([razaoSocial])
@@ -363,6 +370,9 @@ model Evento {
   produtores           EventoProdutor[]
   criadoEm             DateTime               @default(now())
   atualizadoEm         DateTime               @updatedAt
+  responsaveis         EventoResponsavel[]
+  imagens              EventoImagem[]
+  documentos           EventoDocumento[]
 
   @@index([dataShow])
   @@index([status])
@@ -436,4 +446,67 @@ model EventoProdutor {
   principal  Boolean  @default(false)
 
   @@id([eventoId, produtorId])
+}
+
+enum TipoUsuario {
+  INTERNO
+  PRODUTOR
+}
+
+enum TipoImagemEvento {
+  GALERIA
+  BANNER
+}
+
+enum StatusDocumento {
+  PENDENTE
+  APROVADO
+  RECUSADO
+}
+
+/// Usuário do produtor com permissões neste evento (chaves de PermissoesEvento em shared).
+model EventoResponsavel {
+  id         Int      @id @default(autoincrement())
+  eventoId   Int
+  evento     Evento   @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  usuarioId  Int
+  usuario    Usuario  @relation(fields: [usuarioId], references: [id])
+  produtorId Int
+  produtor   Produtor @relation(fields: [produtorId], references: [id])
+  permissoes String[]
+
+  @@unique([eventoId, usuarioId])
+}
+
+model EventoImagem {
+  id           Int              @id @default(autoincrement())
+  eventoId     Int
+  evento       Evento           @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  tipo         TipoImagemEvento @default(GALERIA)
+  principal    Boolean          @default(false)
+  ordem        Int              @default(0)
+  chave        String           @unique // caminho no armazenamento (publico/eventos/...)
+  nomeOriginal String
+  mime         String
+  tamanho      Int
+  largura      Int?
+  altura       Int?
+  criadoEm     DateTime         @default(now())
+}
+
+model EventoDocumento {
+  id           Int             @id @default(autoincrement())
+  eventoId     Int
+  evento       Evento          @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  nome         String
+  comentario   String?
+  status       StatusDocumento @default(PENDENTE)
+  chave        String          @unique // privado/eventos/...
+  nomeArquivo  String
+  mime         String
+  tamanho      Int
+  enviadoPorId Int?
+  enviadoPor   String?
+  criadoEm     DateTime        @default(now())
+  atualizadoEm DateTime        @updatedAt
 }

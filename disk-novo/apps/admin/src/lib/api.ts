@@ -13,7 +13,8 @@ async function chamar(caminho: string, init: RequestInit | undefined, token?: st
   return fetch(`/api${caminho}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      // FormData (envio de arquivo): o navegador monta o Content-Type com o boundary.
+      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init?.headers,
     },
@@ -42,8 +43,7 @@ function renovarSessao(): Promise<boolean> {
   return renovando;
 }
 
-/** Chama a API com o token da sessão; renova o token sozinho quando expira. */
-export async function api<T>(caminho: string, init?: RequestInit): Promise<T> {
+async function chamarAutenticado(caminho: string, init?: RequestInit) {
   let resp = await chamar(caminho, init, sessao.obter()?.accessToken);
 
   if (resp.status === 401 && sessao.obter() && !caminho.startsWith('/auth/login')) {
@@ -56,9 +56,36 @@ export async function api<T>(caminho: string, init?: RequestInit): Promise<T> {
   if (!resp.ok) {
     const corpo = await resp.json().catch(() => ({}));
     const msg = Array.isArray(corpo.message) ? corpo.message.join(', ') : corpo.message;
-    throw new ErroApi(msg ?? `Erro ${resp.status}`, resp.status);
+    throw new ErroApi(
+      resp.status === 413 ? 'Arquivo grande demais' : (msg ?? `Erro ${resp.status}`),
+      resp.status,
+    );
   }
-  return resp.json() as Promise<T>;
+  return resp;
+}
+
+/** Chama a API com o token da sessão; renova o token sozinho quando expira. */
+export async function api<T>(caminho: string, init?: RequestInit): Promise<T> {
+  return (await chamarAutenticado(caminho, init)).json() as Promise<T>;
+}
+
+/** Envia um arquivo (multipart) com campos extras. */
+export function enviarArquivo<T>(caminho: string, arquivo: File, campos: Record<string, string> = {}) {
+  const form = new FormData();
+  form.append('arquivo', arquivo);
+  for (const [k, v] of Object.entries(campos)) form.append(k, v);
+  return api<T>(caminho, { method: 'POST', body: form });
+}
+
+/** Baixa um arquivo protegido (com token) e entrega ao navegador como download. */
+export async function baixar(caminho: string, nome: string) {
+  const resp = await chamarAutenticado(caminho);
+  const url = URL.createObjectURL(await resp.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export const enviar = <T>(caminho: string, metodo: string, corpo?: unknown) =>

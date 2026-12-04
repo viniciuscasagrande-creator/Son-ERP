@@ -9,6 +9,7 @@ import { PerfisModule } from './perfis/perfis.module';
 import { HealthModule } from './health/health.module';
 import { ClientesModule } from './clientes/clientes.module';
 import { CadastrosModule } from './cadastros/cadastros.module';
+import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { EventosModule } from './eventos/eventos.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { EventosModule } from './eventos/eventos.module';
     HealthModule,
     ClientesModule,
     CadastrosModule,
+    ArmazenamentoModule,
     EventosModule,
     // Próximos módulos (um por menu do Sige): estrutura,
     // vendas, pagamentos, ingressos, caixa, financeiro, relatorios...

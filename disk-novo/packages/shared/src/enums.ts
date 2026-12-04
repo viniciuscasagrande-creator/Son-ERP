@@ -171,3 +171,19 @@ export function erroPercentualModalidade(tipo: TipoModalidade, percentualPreco: 
   }
   return null;
 }
+
+/** INTERNO = equipe da Disk; PRODUTOR = acesso do produtor, que só vê os eventos em que é responsável. */
+export const TipoUsuario = { INTERNO: 'INTERNO', PRODUTOR: 'PRODUTOR' } as const;
+export type TipoUsuario = (typeof TipoUsuario)[keyof typeof TipoUsuario];
+export const TipoUsuarioRotulo: Record<TipoUsuario, string> = { INTERNO: 'Equipe interna', PRODUTOR: 'Produtor' };
+
+export const TipoImagemEvento = { GALERIA: 'GALERIA', BANNER: 'BANNER' } as const;
+export type TipoImagemEvento = (typeof TipoImagemEvento)[keyof typeof TipoImagemEvento];
+
+export const StatusDocumento = { PENDENTE: 'PENDENTE', APROVADO: 'APROVADO', RECUSADO: 'RECUSADO' } as const;
+export type StatusDocumento = (typeof StatusDocumento)[keyof typeof StatusDocumento];
+export const StatusDocumentoRotulo: Record<StatusDocumento, string> = {
+  PENDENTE: 'Pendente',
+  APROVADO: 'Aprovado',
+  RECUSADO: 'Recusado',
+};

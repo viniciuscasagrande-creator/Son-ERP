@@ -17,6 +17,8 @@ async function main() {
     SAC: [P.CLIENTES_VER, P.CLIENTES_EDITAR, P.EVENTOS_VER, P.VENDAS_VER],
     Bilheteiro: [P.CLIENTES_VER, P.CLIENTES_EDITAR, P.EVENTOS_VER, P.VENDAS_VER, P.CAIXA_OPERAR],
     Financeiro: [P.EVENTOS_VER, P.VENDAS_VER, P.FINANCEIRO_VER, P.RELATORIOS_VER],
+    // Para usuários do tipo Produtor: o resto vem das permissões por evento (aba Produtores).
+    Produtor: [P.EVENTOS_VER],
   };
   for (const [nome, permissoes] of Object.entries(perfis)) {
     await prisma.perfil.upsert({ where: { nome }, update: {}, create: { nome, permissoes } });
