@@ -104,6 +104,11 @@ model Cliente {
   aceitaWhatsapp  Boolean             @default(false)
   aceitaSms       Boolean             @default(false)
   consentimentoEm DateTime?
+  // Conta no site (fase 8): senha, bloqueio após erros e versão para derrubar sessões.
+  senhaHash       String?
+  tentativasLogin Int                 @default(0)
+  bloqueadoAte    DateTime?
+  versaoToken     Int                 @default(0)
   enderecos       Endereco[]
   comentarios     ClienteComentario[]
   criadoEm        DateTime            @default(now())
@@ -624,12 +629,16 @@ enum StatusPedido {
   CANCELADO_CLIENTE
   CANCELADO_EMPRESA
   ESTORNADO
+  /// Site: o prazo para pagar acabou e os lugares voltaram para o estoque.
+  EXPIRADO
 }
 
 enum StatusPagamento {
   PENDENTE
   PAGO
   ESTORNADO
+  RECUSADO
+  CANCELADO
 }
 
 enum TipoIngresso {
@@ -713,6 +722,8 @@ model Pedido {
   canceladoPorId     Int?
   canceladoPor       Usuario?         @relation("PedidoCancelador", fields: [canceladoPorId], references: [id])
   motivoCancelamento String?
+  /// Site: até quando os lugares ficam reservados esperando o pagamento.
+  expiraEm           DateTime?
   itens              PedidoItem[]
   pagamentos         Pagamento[]
   movimentos         MovimentoCaixa[]
@@ -720,6 +731,7 @@ model Pedido {
   @@index([eventoId, status])
   @@index([clienteId])
   @@index([criadoEm])
+  @@index([status, expiraEm])
 }
 
 /// Linha do pedido: N ingressos de uma área numa modalidade, com os valores unitários da hora da venda.
@@ -737,6 +749,8 @@ model PedidoItem {
   totalUnitario      Int // o que o cliente paga por ingresso
   comissaoUnitaria   Int              @default(0)
   taxaPorDentro      Boolean          @default(false)
+  /// Site: titulares informados no checkout; os ingressos só nascem quando o pagamento é confirmado.
+  titulares          Json?
   ingressos          Ingresso[]
 }
 
@@ -752,9 +766,11 @@ model Pagamento {
   parcelas         Int             @default(1)
   status           StatusPagamento @default(PAGO)
   gateway          String?
-  codigoTransacao  String?
+  codigoTransacao  String?         @unique
   /// Cartão no balcão: autorização (NSU) da maquininha, opcional.
   autorizacao      String?
+  /// Site: o que o gateway devolveu para mostrar ao cliente (PIX copia e cola, QR, validade, motivo da recusa).
+  dadosGateway     Json?
   pagoEm           DateTime?
   criadoEm         DateTime        @default(now())
 }

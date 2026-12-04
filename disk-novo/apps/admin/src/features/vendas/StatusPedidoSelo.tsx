@@ -6,6 +6,7 @@ const estilo: Record<StatusPedido, string> = {
   CANCELADO_CLIENTE: 'text-perigo',
   CANCELADO_EMPRESA: 'text-perigo',
   ESTORNADO: 'text-perigo',
+  EXPIRADO: 'text-suave',
 };
 
 export function StatusPedidoSelo({ status }: { status: StatusPedido }) {

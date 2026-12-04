@@ -14,6 +14,9 @@ import { EventosModule } from './eventos/eventos.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
 import { CaixaModule } from './caixa/caixa.module';
 import { VendasModule } from './vendas/vendas.module';
+import { PagamentosModule } from './pagamentos/pagamentos.module';
+import { EmailModule } from './email/email.module';
+import { LojaModule } from './loja/loja.module';
 
 @Module({
   imports: [
@@ -31,8 +34,10 @@ import { VendasModule } from './vendas/vendas.module';
     EstruturaModule,
     CaixaModule,
     VendasModule,
-    // Próximos módulos (um por menu do Sige):
-    // vendas, pagamentos, ingressos, caixa, financeiro, relatorios...
+    PagamentosModule,
+    EmailModule,
+    LojaModule,
+    // Próximos módulos (um por menu do Sige): ingressos, financeiro, relatorios...
   ],
 })
 export class AppModule implements NestModule {

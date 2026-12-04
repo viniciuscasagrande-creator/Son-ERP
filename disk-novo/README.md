@@ -198,6 +198,17 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
   saldo na gaveta. Sem caixa aberto (cartão/PIX), o estorno fica para o financeiro. Ingresso que já passou
   pela portaria impede o cancelamento.
 
+## Loja virtual: API (fase 8a)
+
+- Rotas públicas em `/api/loja`: `GET eventos` (vitrine), `GET eventos/:slug`, `POST conta` (cadastro),
+  `POST entrar`, `GET conta`, `GET conta/pedidos`, `GET conta/pedidos/:codigo`, `GET conta/pedidos/:codigo/ingressos.pdf`,
+  `POST checkout`, `POST pagamentos/webhook`.
+- O checkout segura os lugares por `RESERVA_MINUTOS` (15). PIX: o cliente paga pelo copia e cola; cartão:
+  o site manda o token do gateway. Confirmado o pagamento, saem os ingressos e o e-mail com o PDF.
+- Desenvolvimento: `PAGAMENTO_GATEWAY=simulado`. Para "pagar" um PIX:
+  `POST /api/loja/simulador/<codigoTransacao>` com `{ "status": "PAGO" }`. No cartão, o token `tok_recusado` é recusado.
+- Quem já comprou no balcão cria a conta no site com o mesmo CPF e e-mail e passa a ver seus pedidos.
+
 ## Tema claro e escuro
 
 Cada usuário escolhe no topo da tela: **Claro**, **Escuro** ou **Sistema** (segue o computador ou

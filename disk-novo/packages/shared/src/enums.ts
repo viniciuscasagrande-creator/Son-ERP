@@ -187,6 +187,7 @@ export const StatusPedido = {
   CANCELADO_CLIENTE: 'CANCELADO_CLIENTE',
   CANCELADO_EMPRESA: 'CANCELADO_EMPRESA',
   ESTORNADO: 'ESTORNADO',
+  EXPIRADO: 'EXPIRADO',
 } as const;
 export type StatusPedido = (typeof StatusPedido)[keyof typeof StatusPedido];
 export const StatusPedidoRotulo: Record<StatusPedido, string> = {
@@ -195,11 +196,12 @@ export const StatusPedidoRotulo: Record<StatusPedido, string> = {
   CANCELADO_CLIENTE: 'Cancelado pelo cliente',
   CANCELADO_EMPRESA: 'Cancelado pela empresa',
   ESTORNADO: 'Estornado',
+  EXPIRADO: 'Expirado (não pago)',
 };
 
-export const StatusPagamento = { PENDENTE: 'PENDENTE', PAGO: 'PAGO', ESTORNADO: 'ESTORNADO' } as const;
+export const StatusPagamento = { PENDENTE: 'PENDENTE', PAGO: 'PAGO', ESTORNADO: 'ESTORNADO', RECUSADO: 'RECUSADO', CANCELADO: 'CANCELADO' } as const;
 export type StatusPagamento = (typeof StatusPagamento)[keyof typeof StatusPagamento];
-export const StatusPagamentoRotulo: Record<StatusPagamento, string> = { PENDENTE: 'Pendente', PAGO: 'Pago', ESTORNADO: 'Estornado' };
+export const StatusPagamentoRotulo: Record<StatusPagamento, string> = { PENDENTE: 'Pendente', PAGO: 'Pago', ESTORNADO: 'Estornado', RECUSADO: 'Recusado', CANCELADO: 'Cancelado' };
 
 export const TipoMovimentoCaixa = { VENDA: 'VENDA', SANGRIA: 'SANGRIA', SUPRIMENTO: 'SUPRIMENTO', ESTORNO: 'ESTORNO' } as const;
 export type TipoMovimentoCaixa = (typeof TipoMovimentoCaixa)[keyof typeof TipoMovimentoCaixa];

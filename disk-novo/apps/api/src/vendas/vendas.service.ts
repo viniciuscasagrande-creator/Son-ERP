@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { calcularPreco, cpfValido, formatarDinheiro, somenteDigitos } from '@disk/shared';
@@ -6,6 +6,7 @@ import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CaixaService } from '../caixa/caixa.service';
 import { contexto } from '../common/contexto';
 import { EstruturaService } from '../estrutura/estrutura.service';
+import { Gateway } from '../pagamentos/gateway';
 import { PrismaService } from '../prisma/prisma.service';
 import { conteudoQr, gerarCodigo } from './codigos';
 import { CancelarPedidoDto, PesquisarPedidosDto, VenderDto } from './vendas.dto';
@@ -33,6 +34,8 @@ const incluirPedido = {
 
 type PedidoCompleto = Prisma.PedidoGetPayload<{ include: typeof incluirPedido }>;
 
+type ItemPedidoEntrada = { areaId: number; modalidadeId: number; quantidade: number; titulares?: { nome?: string; cpf?: string }[] };
+
 const agora = () => new Date();
 /** "2026-12-04" vale o dia inteiro (no fuso do servidor); data com hora vale como veio. */
 const inicioDoDia = (d: string) => new Date(d.length === 10 ? `${d}T00:00:00` : d);
@@ -48,6 +51,7 @@ export class VendasService {
     private readonly caixa: CaixaService,
     private readonly estrutura: EstruturaService,
     private readonly auditoria: AuditoriaService,
+    private readonly gateway: Gateway,
     config: ConfigService,
   ) {
     this.segredoQr = config.getOrThrow('QR_HMAC_SECRET');
@@ -136,72 +140,9 @@ export class VendasService {
             if (dto.clienteId && !cliente) throw new BadRequestException('Cliente não encontrado');
             if (cliente?.status === 'BLOQUEADO') throw new BadRequestException('Cliente bloqueado: veja os comentários do cadastro');
 
-            // Itens: junta linhas repetidas (mesma área e modalidade) e calcula o preço de agora.
-            const itens = new Map<string, { areaId: number; modalidadeId: number; quantidade: number; titulares: { nome?: string; cpf?: string }[] }>();
-            for (const i of dto.itens) {
-              const k = `${i.areaId}-${i.modalidadeId}`;
-              const atual = itens.get(k) ?? { areaId: i.areaId, modalidadeId: i.modalidadeId, quantidade: 0, titulares: [] };
-              atual.quantidade += i.quantidade;
-              atual.titulares.push(...(i.titulares ?? []));
-              itens.set(k, atual);
-            }
-            const calculados = [...itens.values()].map((i) => {
-              const area = est.areas.find((a) => a.id === i.areaId);
-              const mod = est.modalidades.find((m) => m.id === i.modalidadeId);
-              if (!area || !mod) throw new BadRequestException('Área ou modalidade não encontrada neste evento');
-              if (!area.folha) throw new BadRequestException(`"${area.nome}" tem subáreas: escolha uma delas`);
-              if (this.estrutura.bloqueadaNaArvore(est, area)) throw new BadRequestException(`"${area.nome}" está bloqueada`);
-              if (!mod.habilitada) throw new BadRequestException(`A modalidade ${mod.nome} está desabilitada`);
-              const preco = area.precos.find((p) => p.eventoModalidadeId === mod.id);
-              if (!preco) throw new BadRequestException(`"${area.nome}" não vende ${mod.nome}`);
-              const titulares = this.titulares(area.nome, area.nominal, i.quantidade, i.titulares);
-              const valores = calcularPreco(preco.valor, this.estrutura.taxaEfetiva(est, area, c.pontoVendaId)?.taxa, mod.taxaPorDentro);
-              return { ...i, area, mod, titulares, valores };
-            });
-
-            const quantidade = calculados.reduce((s, i) => s + i.quantidade, 0);
-            if (ev.maxPorPedido && quantidade > ev.maxPorPedido) {
-              throw new BadRequestException(`Máximo de ${ev.maxPorPedido} ingressos por pedido`);
-            }
-            if (ev.maxPorCpf && cliente) {
-              const jaTem = await tx.pedidoItem.aggregate({
-                where: { pedido: { eventoId: ev.id, status: { in: [...ATIVOS] }, cliente: cliente.cpf ? { cpf: cliente.cpf } : { id: cliente.id } } },
-                _sum: { quantidade: true },
-              });
-              const total = (jaTem._sum.quantidade ?? 0) + quantidade;
-              if (total > ev.maxPorCpf) {
-                throw new BadRequestException(`Este cliente já tem ${jaTem._sum.quantidade ?? 0} ingresso(s); o máximo por CPF é ${ev.maxPorCpf}`);
-              }
-            }
-            // Cota de meia-entrada (ex.: 40% dos ingressos do evento por modalidade).
-            const cotas = await this.cotasMeia(tx, ev.id);
-            for (const i of calculados) {
-              const cota = cotas.find((x) => x.modalidadeId === i.mod.id);
-              const pedidas = calculados.filter((x) => x.mod.id === i.mod.id).reduce((s, x) => s + x.quantidade, 0);
-              if (cota && pedidas > cota.restante) {
-                throw new BadRequestException(`Cota de ${i.mod.nome} esgotada: restam ${cota.restante} de ${cota.limite}`);
-              }
-            }
-
-            const subtotal = calculados.reduce((s, i) => s + i.valores.preco * i.quantidade, 0);
-            const taxas = calculados.reduce((s, i) => s + i.valores.taxa * i.quantidade, 0);
-            const total = calculados.reduce((s, i) => s + i.valores.total * i.quantidade, 0);
-            const comissao = calculados.reduce((s, i) => s + i.valores.comissao * i.quantidade, 0);
+            const r = await this.reservarItens(tx, ev, est, c.pontoVendaId, cliente, dto.itens);
+            const { calculados, quantidade, subtotal, taxas, total, comissao } = r;
             const pagamentos = this.validarPagamentos(dto, ev.formasPagamento.map((f) => f.formaPagamento), total);
-
-            // Estoque: baixa condicional; se outra venda levou antes, nada é alterado e a venda para.
-            for (const i of calculados) {
-              const r = await tx.area.updateMany({
-                where: { id: i.area.id, quantidadeDisponivel: { gte: i.quantidade } },
-                data: { quantidadeDisponivel: { decrement: i.quantidade } },
-              });
-              if (r.count === 0) {
-                const atual = await tx.area.findUniqueOrThrow({ where: { id: i.area.id } });
-                throw new ConflictException(
-                  atual.quantidadeDisponivel === 0 ? `"${i.area.nome}" esgotou` : `"${i.area.nome}" tem só ${atual.quantidadeDisponivel} ingresso(s)`,
-                );
-              }
-            }
 
             const momento = agora();
             const pedido = await tx.pedido.create({
@@ -235,15 +176,7 @@ export class VendasService {
                   taxaPorDentro: i.mod.taxaPorDentro,
                 },
               });
-              await tx.ingresso.createMany({
-                data: i.titulares.map((t) => ({
-                  codigo: gerarCodigo(12),
-                  pedidoItemId: item.id,
-                  eventoId: ev.id,
-                  nomeTitular: t.nome ?? null,
-                  cpfTitular: t.cpf ?? null,
-                })),
-              });
+              await this.emitirIngressos(tx, item.id, ev.id, i.titulares);
             }
             for (const p of pagamentos) {
               await tx.pagamento.create({ data: { ...p, pedidoId: pedido.id, status: 'PAGO', pagoEm: momento } });
@@ -252,12 +185,7 @@ export class VendasService {
               });
             }
 
-            // Esgotou tudo: o evento muda para Esgotado (a virada de lote automática é da fase 12).
-            const restante = await tx.area.count({ where: { eventoId: ev.id, filhas: { none: {} }, quantidadeDisponivel: { gt: 0 } } });
-            if (restante === 0) {
-              await tx.evento.update({ where: { id: ev.id }, data: { status: 'ESGOTADO' } });
-              await this.auditoria.registrar({ acao: 'STATUS_ESGOTADO', entidade: 'Evento', entidadeId: ev.id, antes: { status: 'PARA_VENDA' }, depois: { status: 'ESGOTADO' }, tx });
-            }
+            await this.marcarSeEsgotou(tx, ev.id);
             await this.auditoria.registrar({
               acao: 'VENDER',
               entidade: 'Pedido',
@@ -384,6 +312,7 @@ export class VendasService {
   async cancelar(id: number, dto: CancelarPedidoDto) {
     const u = contexto.atual().usuario!;
     if (u.tipoUsuario === 'PRODUTOR') throw new ForbiddenException('O cancelamento é feito só pela equipe da Disk');
+    const doGateway: { codigoTransacao: string; valor: number }[] = [];
     await this.prisma.$transaction(async (tx) => {
       const base = await tx.pedido.findUnique({ where: { id }, select: { eventoId: true } });
       if (!base) throw new NotFoundException('Pedido não encontrado');
@@ -397,7 +326,9 @@ export class VendasService {
       if (usados) throw new BadRequestException(`${usados} ingresso(s) deste pedido já entraram no evento; ele não pode ser cancelado`);
 
       const pagos = p.pagamentos.filter((x) => x.status === 'PAGO');
-      const caixa = await tx.caixa.findFirst({ where: { usuarioId: u.id, status: 'ABERTO' } });
+      // Pagamentos do site voltam pelo gateway (o dinheiro não passa por caixa nenhum).
+      for (const x of pagos) if (x.gateway && x.codigoTransacao) doGateway.push({ codigoTransacao: x.codigoTransacao, valor: x.valor });
+      const caixa = pagos.length > 0 && pagos.every((x) => x.gateway) ? null : await tx.caixa.findFirst({ where: { usuarioId: u.id, status: 'ABERTO' } });
       const dinheiro = pagos.filter((x) => x.formaPagamento.tipo === 'DINHEIRO').reduce((s, x) => s + x.valor, 0);
       if (dinheiro > 0) {
         if (!caixa) throw new BadRequestException(`Este pedido tem ${formatarDinheiro(dinheiro)} em dinheiro: abra o seu caixa para devolver (menu Caixa)`);
@@ -407,9 +338,7 @@ export class VendasService {
         }
       }
 
-      for (const item of p.itens) {
-        await tx.area.update({ where: { id: item.areaId }, data: { quantidadeDisponivel: { increment: item.quantidade } } });
-      }
+      await this.devolverEstoque(tx, p.itens);
       await tx.ingresso.updateMany({ where: { id: { in: ingressos.filter((x) => x.status === 'VALIDO').map((x) => x.id) } }, data: { status: 'CANCELADO' } });
       if (pagos.length) await tx.pagamento.updateMany({ where: { id: { in: pagos.map((x) => x.id) } }, data: { status: 'ESTORNADO' } });
       if (caixa) {
@@ -431,11 +360,18 @@ export class VendasService {
           status,
           motivo: dto.motivo.trim(),
           estorno: pagos.map((x) => `${x.formaPagamento.nome} ${formatarDinheiro(x.valor)}`).join(', ') || null,
-          caixa: caixa ? `Caixa ${caixa.id}` : pagos.length ? 'sem caixa aberto (estorno pelo financeiro)' : null,
+          caixa: caixa ? `Caixa ${caixa.id}` : doGateway.length ? `estorno pelo gateway (${this.gateway.nome})` : pagos.length ? 'sem caixa aberto (estorno pelo financeiro)' : null,
         },
         tx,
       });
     });
+    for (const g of doGateway) {
+      // Falha aqui não desfaz o cancelamento: fica no log para o financeiro conferir.
+      await this.gateway.estornar(g.codigoTransacao, g.valor).catch((e: Error) => {
+        new Logger('Vendas').error(`Estorno no gateway falhou (${g.codigoTransacao}): ${e.message}`);
+        return this.auditoria.registrar({ acao: 'ESTORNO_FALHOU', entidade: 'Pedido', entidadeId: id, depois: { transacao: g.codigoTransacao, erro: e.message } });
+      });
+    }
     return this.pedido(id);
   }
 
@@ -481,9 +417,121 @@ export class VendasService {
     });
   }
 
+  // ---------- núcleo da venda (balcão e site) ----------
+
+  /**
+   * Dentro de uma transação com o evento já travado: junta itens repetidos, calcula o preço do ponto
+   * de venda, confere bloqueio, titulares, máximo por pedido e por CPF, cota de meia e baixa o estoque
+   * sem nunca deixar negativo.
+   */
+  async reservarItens(
+    tx: Prisma.TransactionClient,
+    ev: { id: number; maxPorPedido: number | null; maxPorCpf: number | null },
+    est: Awaited<ReturnType<EstruturaService['carregar']>>,
+    pontoVendaId: number,
+    cliente: { id: number; cpf: string | null } | null,
+    itensDto: ItemPedidoEntrada[],
+  ) {
+    // Itens: junta linhas repetidas (mesma área e modalidade) e calcula o preço de agora.
+    const itens = new Map<string, { areaId: number; modalidadeId: number; quantidade: number; titulares: { nome?: string; cpf?: string }[] }>();
+    for (const i of itensDto) {
+      const k = `${i.areaId}-${i.modalidadeId}`;
+      const atual = itens.get(k) ?? { areaId: i.areaId, modalidadeId: i.modalidadeId, quantidade: 0, titulares: [] };
+      atual.quantidade += i.quantidade;
+      atual.titulares.push(...(i.titulares ?? []));
+      itens.set(k, atual);
+    }
+    const calculados = [...itens.values()].map((i) => {
+      const area = est.areas.find((a) => a.id === i.areaId);
+      const mod = est.modalidades.find((m) => m.id === i.modalidadeId);
+      if (!area || !mod) throw new BadRequestException('Área ou modalidade não encontrada neste evento');
+      if (!area.folha) throw new BadRequestException(`"${area.nome}" tem subáreas: escolha uma delas`);
+      if (this.estrutura.bloqueadaNaArvore(est, area)) throw new BadRequestException(`"${area.nome}" está bloqueada`);
+      if (!mod.habilitada) throw new BadRequestException(`A modalidade ${mod.nome} está desabilitada`);
+      const preco = area.precos.find((p) => p.eventoModalidadeId === mod.id);
+      if (!preco) throw new BadRequestException(`"${area.nome}" não vende ${mod.nome}`);
+      const titulares = this.titulares(area.nome, area.nominal, i.quantidade, i.titulares);
+      const valores = calcularPreco(preco.valor, this.estrutura.taxaEfetiva(est, area, pontoVendaId)?.taxa, mod.taxaPorDentro);
+      return { ...i, area, mod, titulares, valores };
+    });
+
+    const quantidade = calculados.reduce((s, i) => s + i.quantidade, 0);
+    if (ev.maxPorPedido && quantidade > ev.maxPorPedido) {
+      throw new BadRequestException(`Máximo de ${ev.maxPorPedido} ingressos por pedido`);
+    }
+    if (ev.maxPorCpf && cliente) {
+      const jaTem = await tx.pedidoItem.aggregate({
+        where: { pedido: { eventoId: ev.id, status: { in: [...ATIVOS] }, cliente: cliente.cpf ? { cpf: cliente.cpf } : { id: cliente.id } } },
+        _sum: { quantidade: true },
+      });
+      const total = (jaTem._sum.quantidade ?? 0) + quantidade;
+      if (total > ev.maxPorCpf) {
+        throw new BadRequestException(`Este cliente já tem ${jaTem._sum.quantidade ?? 0} ingresso(s); o máximo por CPF é ${ev.maxPorCpf}`);
+      }
+    }
+    // Cota de meia-entrada (ex.: 40% dos ingressos do evento por modalidade).
+    const cotas = await this.cotasMeia(tx, ev.id);
+    for (const i of calculados) {
+      const cota = cotas.find((x) => x.modalidadeId === i.mod.id);
+      const pedidas = calculados.filter((x) => x.mod.id === i.mod.id).reduce((s, x) => s + x.quantidade, 0);
+      if (cota && pedidas > cota.restante) {
+        throw new BadRequestException(`Cota de ${i.mod.nome} esgotada: restam ${cota.restante} de ${cota.limite}`);
+      }
+    }
+
+    const subtotal = calculados.reduce((s, i) => s + i.valores.preco * i.quantidade, 0);
+    const taxas = calculados.reduce((s, i) => s + i.valores.taxa * i.quantidade, 0);
+    const total = calculados.reduce((s, i) => s + i.valores.total * i.quantidade, 0);
+    const comissao = calculados.reduce((s, i) => s + i.valores.comissao * i.quantidade, 0);
+    
+    // Estoque: baixa condicional; se outra venda levou antes, nada é alterado e a venda para.
+    for (const i of calculados) {
+      const r = await tx.area.updateMany({
+        where: { id: i.area.id, quantidadeDisponivel: { gte: i.quantidade } },
+        data: { quantidadeDisponivel: { decrement: i.quantidade } },
+      });
+      if (r.count === 0) {
+        const atual = await tx.area.findUniqueOrThrow({ where: { id: i.area.id } });
+        throw new ConflictException(
+          atual.quantidadeDisponivel === 0 ? `"${i.area.nome}" esgotou` : `"${i.area.nome}" tem só ${atual.quantidadeDisponivel} ingresso(s)`,
+        );
+      }
+    }
+    return { calculados, quantidade, subtotal, taxas, total, comissao };
+  }
+
+  async emitirIngressos(tx: Prisma.TransactionClient, pedidoItemId: number, eventoId: number, titulares: { nome?: string; cpf?: string }[]) {
+    await tx.ingresso.createMany({
+      data: titulares.map((t) => ({
+        codigo: gerarCodigo(12),
+        pedidoItemId,
+        eventoId,
+        nomeTitular: t.nome ?? null,
+        cpfTitular: t.cpf ?? null,
+      })),
+    });
+  }
+
+  /** Esgotou tudo: o evento muda para Esgotado (a virada de lote automática é da fase 12). */
+  async marcarSeEsgotou(tx: Prisma.TransactionClient, eventoId: number) {
+    const restante = await tx.area.count({ where: { eventoId, filhas: { none: {} }, quantidadeDisponivel: { gt: 0 } } });
+    if (restante > 0) return;
+    const ev = await tx.evento.findUniqueOrThrow({ where: { id: eventoId }, select: { status: true } });
+    if (ev.status !== 'PARA_VENDA') return;
+    await tx.evento.update({ where: { id: eventoId }, data: { status: 'ESGOTADO' } });
+    await this.auditoria.registrar({ acao: 'STATUS_ESGOTADO', entidade: 'Evento', entidadeId: eventoId, antes: { status: 'PARA_VENDA' }, depois: { status: 'ESGOTADO' }, tx });
+  }
+
+  /** Devolve a quantidade às áreas (cancelamento e expiração). Chame `estrutura.reabrirSeEsgotado` depois. */
+  async devolverEstoque(tx: Prisma.TransactionClient, itens: { areaId: number; quantidade: number }[]) {
+    for (const item of itens) {
+      await tx.area.update({ where: { id: item.areaId }, data: { quantidadeDisponivel: { increment: item.quantidade } } });
+    }
+  }
+
   // ---------- regras ----------
 
-  private async eventoVendavel(tx: Prisma.TransactionClient, eventoId: number, pontoVendaId: number) {
+  async eventoVendavel(tx: Prisma.TransactionClient, eventoId: number, pontoVendaId: number) {
     const ev = await tx.evento.findUnique({
       where: { id: eventoId },
       include: {
@@ -504,7 +552,7 @@ export class VendasService {
   }
 
   /** Cota por modalidade com % máximo: limite = % da capacidade do evento; restante = limite − já vendidos. */
-  private async cotasMeia(tx: Prisma.TransactionClient, eventoId: number) {
+  async cotasMeia(tx: Prisma.TransactionClient, eventoId: number) {
     const mods = await tx.eventoModalidade.findMany({ where: { eventoId, percentualMaximo: { not: null } } });
     if (!mods.length) return [];
     const capacidade = await tx.area.aggregate({ where: { eventoId, filhas: { none: {} } }, _sum: { quantidadeInicial: true } });

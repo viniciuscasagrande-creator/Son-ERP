@@ -37,7 +37,7 @@ export class ImpressaoDto {
   @IsOptional() @IsArray() @Type(() => Number) @IsInt({ each: true }) ingressos?: number[];
 }
 
-const STATUS_PEDIDO = ['AGUARDANDO_PAGAMENTO', 'PAGO', 'CANCELADO_CLIENTE', 'CANCELADO_EMPRESA', 'ESTORNADO'] as const;
+const STATUS_PEDIDO = ['AGUARDANDO_PAGAMENTO', 'PAGO', 'CANCELADO_CLIENTE', 'CANCELADO_EMPRESA', 'ESTORNADO', 'EXPIRADO'] as const;
 
 /** Filtros da Pesquisa de Vendas (os mesmos do Sige). */
 export class PesquisarPedidosDto extends PaginacaoDto {
@@ -52,7 +52,7 @@ export class PesquisarPedidosDto extends PaginacaoDto {
   @IsOptional() @Type(() => Number) @IsInt() eventoId?: number;
   @IsOptional() @Type(() => Number) @IsInt() vendedorId?: number;
   @IsOptional() @Type(() => Number) @IsInt() pontoVendaId?: number;
-  @IsOptional() @IsIn(['PENDENTE', 'PAGO', 'ESTORNADO']) statusPagamento?: 'PENDENTE' | 'PAGO' | 'ESTORNADO';
+  @IsOptional() @IsIn(['PENDENTE', 'PAGO', 'ESTORNADO', 'RECUSADO', 'CANCELADO']) statusPagamento?: 'PENDENTE' | 'PAGO' | 'ESTORNADO' | 'RECUSADO' | 'CANCELADO';
   /** Código da transação do gateway ou autorização (NSU) da maquininha. */
   @IsOptional() @IsString() @MaxLength(100) transacao?: string;
   @IsOptional() @IsDateString() de?: string;

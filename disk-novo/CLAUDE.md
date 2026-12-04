@@ -107,6 +107,19 @@ Leia-o antes de implementar uma fase nova.
   CANCELADO, pagamentos ESTORNADO + movimento ESTORNO no caixa aberto de quem cancela, `reabrirSeEsgotado`)
   e impressão em lote (`/imprimir/pedidos?ids=`). Produtor: só eventos onde é responsável com a flag `vendas`;
   não cancela. O perfil "Produtor" do seed agora tem `vendas.ver`.
-- Próximo: fase 8 (site e e-commerce: páginas do evento, carrinho com reserva temporária, checkout, gateway,
-  webhook, e-mail com e-ticket).
+- Núcleo da venda (balcão e site) em `VendasService`: `eventoVendavel`, `reservarItens` (preço, limites, cota,
+  baixa de estoque), `emitirIngressos`, `marcarSeEsgotou`, `devolverEstoque`. Não duplique essas regras.
+- Fase 8a: API da loja em `src/loja/` (`/api/loja/...`, tudo `@Publico()`): vitrine pelo ponto ONLINE
+  (`VitrineService`, sem expor o estoque exato), conta do cliente (`ClienteAuthService`, token com
+  `JWT_CLIENTE_SECRET`, que não vale na API interna; `ClienteGuard` + `@ClienteAtual()`), checkout
+  (`CheckoutService`): pedido AGUARDANDO_PAGAMENTO com `expiraEm` (estoque já baixado, titulares em
+  `PedidoItem.titulares`), cobrança no `Gateway` (`src/pagamentos/`, hoje só `GatewaySimulado`), confirmação
+  idempotente por webhook assinado ou cartão aprovado (só aí nascem os ingressos e sai o e-mail com PDF,
+  `loja/ingresso-pdf.ts`), expiração a cada minuto (status EXPIRADO, estoque de volta). Pagamento depois de
+  expirar tenta pegar os lugares de novo; sem lugar fica `PAGO_SEM_LUGAR` no log para estorno.
+  Cancelar no painel um pedido do site pede o estorno ao gateway. E-mail: `src/email/` (sem `SMTP_URL`, grava
+  .eml em `armazenamento/emails/`).
+- Pendente para produção: escolher e integrar o gateway real (classe nova que estende `Gateway`).
+- Próximo: fase 8b (site público em Next.js em `apps/site`: vitrine, página do evento, carrinho, checkout,
+  minha conta com e-ticket).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.
