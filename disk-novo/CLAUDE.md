@@ -62,5 +62,16 @@ Leia-o antes de implementar uma fase nova.
   é genérico e cada cadastro é só configuração em `cadastros.tsx`. Leitura liberada a qualquer logado
   (alimenta listas de seleção); criar/salvar exige `cadastros.editar`. Salvar é `PUT` com o registro inteiro.
 - Tema claro/escuro por usuário (ver "Visual").
-- Próximo: fase 4 (Eventos: pesquisa, cadastro, imagens, informações, site, classificação,
-  produtores e permissões por evento, documentação, log).
+- Fase 4a: Eventos. API em `src/eventos/`: `POST` cria com nome/local/data e já liga as modalidades,
+  pontos de venda, formas de pagamento e modos de entrega ativos; `PATCH` parcial (cada aba manda só
+  os seus campos; listas enviadas substituem as atuais). Regras: datas coerentes, slug único,
+  "Para venda" exige início das vendas + modalidade habilitada + ponto de venda + forma de pagamento
+  + modo de entrega (vale também ao editar evento já à venda), % da modalidade pela regra do tipo
+  (`erroPercentualModalidade` em shared), descrição HTML higienizada com `sanitize-html`.
+  Log legível: listas viram texto ("PIX (até 18/12/2026, 23:59)") e modalidades `modalidade <nome>.<campo>`.
+  Painel: `features/eventos/` (pesquisa + `/eventos/:id/:aba`), editor visual Tiptap em
+  `components/EditorTexto.tsx`, log genérico em `components/LogEntidade.tsx`.
+- Grupos de eventos são um cadastro base (Configuração).
+- Próximo: fase 4b (Imagens e Documentação com upload — disco local em dev, S3/R2 depois —,
+  responsáveis do produtor com permissões por evento e visibilidade só dos eventos dele, log de produtores).
+- Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.

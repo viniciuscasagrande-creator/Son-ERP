@@ -1,5 +1,5 @@
 import { BadRequestException, Module, Type } from '@nestjs/common';
-import { documentoValido, somenteDigitos } from '@disk/shared';
+import { documentoValido, erroPercentualModalidade, somenteDigitos, type TipoModalidade } from '@disk/shared';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { criarCadastroController } from './cadastro.controller';
@@ -7,6 +7,7 @@ import { CadastroService, ConfigCadastro } from './cadastro.service';
 import {
   FormaPagamentoDto,
   GeneroDto,
+  GrupoEventoDto,
   LocalDto,
   ModalidadeDto,
   ModoEntregaDto,
@@ -23,9 +24,6 @@ function cep(d: Dados) {
   d.cep = digitos(d.cep);
   if (d.cep && (d.cep as string).length !== 8) throw new BadRequestException('CEP precisa ter 8 dígitos');
 }
-
-/** Preço percentual coerente com o tipo: inteira 100%, meia 50% (lei 12.933), gratuidade 0%. */
-const PRECO_FIXO: Record<string, number> = { INTEIRA: 100, MEIA: 50, GRATUIDADE: 0 };
 
 // Um item por cadastro (Configuração > abas no painel). A API usa o mesmo CadastroService para todos.
 const cadastros: { rota: string; dto: Type<object>; cfg: ConfigCadastro }[] = [
@@ -121,6 +119,18 @@ const cadastros: { rota: string; dto: Type<object>; cfg: ConfigCadastro }[] = [
     },
   },
   {
+    rota: 'grupos-eventos',
+    dto: GrupoEventoDto,
+    cfg: {
+      modelo: 'grupoEvento',
+      entidade: 'GrupoEvento',
+      rotulo: 'o grupo de eventos',
+      camposBusca: ['nome'],
+      orderBy: { nome: 'asc' },
+      nomeUnico: true,
+    },
+  },
+  {
     rota: 'modalidades',
     dto: ModalidadeDto,
     cfg: {
@@ -131,13 +141,8 @@ const cadastros: { rota: string; dto: Type<object>; cfg: ConfigCadastro }[] = [
       orderBy: [{ ordem: 'asc' }, { nome: 'asc' }],
       nomeUnico: true,
       normalizar: (d) => {
-        const fixo = PRECO_FIXO[d.tipo as string];
-        if (fixo !== undefined && d.percentualPreco !== fixo) {
-          throw new BadRequestException(`Modalidade do tipo escolhido deve ter ${fixo}% do preço da inteira`);
-        }
-        if (d.tipo === 'PROMOCIONAL' && (d.percentualPreco === 0 || d.percentualPreco === 100)) {
-          throw new BadRequestException('Promocional: use um percentual entre 1 e 99 (0 é gratuidade, 100 é inteira)');
-        }
+        const erro = erroPercentualModalidade(d.tipo as TipoModalidade, d.percentualPreco as number);
+        if (erro) throw new BadRequestException(erro);
         return d;
       },
     },

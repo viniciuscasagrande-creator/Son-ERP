@@ -94,7 +94,11 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 | `GET /api/<cadastro>?busca=&ativo=&page=&pageSize=`, `GET /api/<cadastro>/:id` | logado |
 | `POST /api/<cadastro>`, `PUT /api/<cadastro>/:id` | `cadastros.editar` |
 
-`<cadastro>` = `locais`, `produtores`, `pontos-venda`, `formas-pagamento`, `modos-entrega`, `generos`, `modalidades`.
+`<cadastro>` = `locais`, `produtores`, `pontos-venda`, `formas-pagamento`, `modos-entrega`, `generos`, `grupos-eventos`, `modalidades`.
+
+| `GET /api/eventos?codigo=&nome=&localId=&cidade=&status=&de=&ate=`, `GET /api/eventos/:id` | `eventos.ver` |
+|---|---|
+| `POST /api/eventos` (nome, localId, dataShow, grupoId), `PATCH /api/eventos/:id` (parcial) | `eventos.editar` |
 
 ## Clientes (fase 2)
 
@@ -119,6 +123,19 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 - O seed cria os itens vistos no Sige: pontos de venda (Site, SAC, Diskingressos Curitiba), formas de
   pagamento (Dinheiro, Crédito, Débito, PIX), modos de entrega, gêneros e modalidades (Inteira,
   Estudante, Idoso, Professor, PcD, ID Jovem, Criança).
+
+## Eventos (fase 4a)
+
+- Painel: **Eventos** pesquisa por nome, código, local, cidade, status e período; **Novo evento** pede
+  nome, local e data e abre o cadastro, que já vem com as modalidades, pontos de venda, formas de pagamento
+  e modos de entrega ativos marcados.
+- Abas: **Cadastro** (dados, datas, limites, classificação, modalidades, pontos de venda, formas de pagamento
+  com data limite), **Informações** (descrição com editor visual + avisos), **Site** (nome amigável,
+  vídeo, acesso somente por link, pré-venda, modos de entrega com data limite), **Classificação**
+  (gêneros), **Produtores** (principal + secundários) e **Log**. Imagens e Documentação entram na 4b;
+  Estrutura e Venda Rápida na fase 5.
+- Para colocar **à venda** o evento precisa de início das vendas, uma modalidade habilitada, um ponto de venda,
+  uma forma de pagamento e um modo de entrega.
 
 ## Tema claro e escuro
 

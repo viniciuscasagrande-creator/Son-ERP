@@ -128,3 +128,46 @@ export const TipoContaRotulo: Record<TipoConta, string> = {
   CORRENTE: 'Conta corrente',
   POUPANCA: 'Poupança',
 };
+
+// ---------- Eventos (fase 4) ----------
+
+export const StatusEventoRotulo: Record<StatusEvento, string> = {
+  RASCUNHO: 'Rascunho',
+  PARA_VENDA: 'Para venda',
+  ESGOTADO: 'Esgotado',
+  ENCERRADO: 'Encerrado',
+  CANCELADO: 'Cancelado',
+};
+
+export const FormaVenda = {
+  SETOR: 'SETOR',
+  LUGAR_MARCADO: 'LUGAR_MARCADO',
+} as const;
+export type FormaVenda = (typeof FormaVenda)[keyof typeof FormaVenda];
+export const FormaVendaRotulo: Record<FormaVenda, string> = {
+  SETOR: 'Setor / pista',
+  LUGAR_MARCADO: 'Lugar marcado',
+};
+
+/** Classificação indicativa (0 = livre). */
+export const ClassificacoesEtarias = [0, 10, 12, 14, 16, 18] as const;
+export const rotuloClassificacao = (idade: number) => (idade === 0 ? 'Livre' : `${idade} anos`);
+
+/** Percentual do preço exigido por tipo: inteira 100%, meia 50% (Lei 12.933/2013), gratuidade 0%. */
+export const PercentualFixoModalidade: Partial<Record<TipoModalidade, number>> = {
+  INTEIRA: 100,
+  MEIA: 50,
+  GRATUIDADE: 0,
+};
+
+/** Devolve a mensagem de erro, ou null se o percentual combina com o tipo. */
+export function erroPercentualModalidade(tipo: TipoModalidade, percentualPreco: number): string | null {
+  const fixo = PercentualFixoModalidade[tipo];
+  if (fixo !== undefined && percentualPreco !== fixo) {
+    return `Modalidade do tipo ${TipoModalidadeRotulo[tipo]} deve ter ${fixo}% do preço da inteira`;
+  }
+  if (tipo === 'PROMOCIONAL' && (percentualPreco <= 0 || percentualPreco >= 100)) {
+    return 'Promocional: use um percentual entre 1 e 99 (0 é gratuidade, 100 é inteira)';
+  }
+  return null;
+}

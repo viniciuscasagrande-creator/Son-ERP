@@ -104,6 +104,8 @@ export class ModoEntregaDto extends NomeDto {
 
 export class GeneroDto extends NomeDto {}
 
+export class GrupoEventoDto extends NomeDto {}
+
 export class ModalidadeDto extends NomeDto {
   @IsIn(Object.values(TipoModalidade), { message: 'Tipo inválido' }) tipo: TipoModalidade;
   @Type(() => Number)

@@ -1,4 +1,4 @@
-// Modelo de dados do novo sistema. Fases 0 a 3: acesso, clientes, auditoria e cadastros base.
+// Modelo de dados do novo sistema. Fases 0 a 4: acesso, clientes, auditoria, cadastros base e eventos.
 // As próximas entidades (eventos, estrutura, vendas...) estão no PLANO-NOVO-SISTEMA.md, seção 4.
 
 generator client {
@@ -31,7 +31,7 @@ model Usuario {
   // Muda a cada troca de senha ou inativação; invalida refresh tokens antigos.
   versaoToken  Int                 @default(0)
   ultimoAcesso DateTime?
-  tema         TemaUsuario @default(SISTEMA)
+  tema         TemaUsuario         @default(SISTEMA)
   perfilId     Int
   perfil       Perfil              @relation(fields: [perfilId], references: [id])
   comentarios  ClienteComentario[]
@@ -188,6 +188,7 @@ model Local {
   telefone     String?
   observacoes  String?
   ativo        Boolean      @default(true)
+  eventos      Evento[]
   pontosVenda  PontoVenda[]
   criadoEm     DateTime     @default(now())
   atualizadoEm DateTime     @updatedAt
@@ -198,12 +199,12 @@ model Local {
 
 /// Empresa ou pessoa que produz o evento e recebe o repasse.
 model Produtor {
-  id           Int        @id @default(autoincrement())
-  codigoLegado Int?       @unique
+  id           Int              @id @default(autoincrement())
+  codigoLegado Int?             @unique
   razaoSocial  String
   nomeFantasia String
   sigla        String? // ex.: DCSET
-  documento    String?    @unique // CPF ou CNPJ, só dígitos
+  documento    String?          @unique // CPF ou CNPJ, só dígitos
   email        String?
   telefone     String?
   banco        String?
@@ -212,9 +213,10 @@ model Produtor {
   tipoConta    TipoConta?
   chavePix     String?
   observacoes  String?
-  ativo        Boolean    @default(true)
-  criadoEm     DateTime   @default(now())
-  atualizadoEm DateTime   @updatedAt
+  ativo        Boolean          @default(true)
+  eventos      EventoProdutor[]
+  criadoEm     DateTime         @default(now())
+  atualizadoEm DateTime         @updatedAt
 
   @@index([nomeFantasia])
   @@index([razaoSocial])
@@ -222,65 +224,216 @@ model Produtor {
 
 /// Onde se vende: site, SAC, lojas físicas, bilheteria do próprio local.
 model PontoVenda {
-  id           Int            @id @default(autoincrement())
-  codigoLegado Int?           @unique
-  nome         String         @unique
-  tipo         TipoPontoVenda
-  localId      Int?
-  local        Local?         @relation(fields: [localId], references: [id])
-  cidade       String?
-  uf           String?        @db.Char(2)
-  ativo        Boolean        @default(true)
-  criadoEm     DateTime       @default(now())
-  atualizadoEm DateTime       @updatedAt
-}
-
-model FormaPagamento {
   id           Int                @id @default(autoincrement())
   codigoLegado Int?               @unique
   nome         String             @unique
-  tipo         TipoFormaPagamento
-  ordem        Int                @default(0)
+  tipo         TipoPontoVenda
+  localId      Int?
+  local        Local?             @relation(fields: [localId], references: [id])
+  cidade       String?
+  uf           String?            @db.Char(2)
   ativo        Boolean            @default(true)
+  eventos      EventoPontoVenda[]
   criadoEm     DateTime           @default(now())
   atualizadoEm DateTime           @updatedAt
 }
 
+model FormaPagamento {
+  id           Int                    @id @default(autoincrement())
+  codigoLegado Int?                   @unique
+  nome         String                 @unique
+  tipo         TipoFormaPagamento
+  ordem        Int                    @default(0)
+  ativo        Boolean                @default(true)
+  eventos      EventoFormaPagamento[]
+  criadoEm     DateTime               @default(now())
+  atualizadoEm DateTime               @updatedAt
+}
+
 model ModoEntrega {
-  id            Int             @id @default(autoincrement())
-  codigoLegado  Int?            @unique
-  nome          String          @unique
+  id            Int                 @id @default(autoincrement())
+  codigoLegado  Int?                @unique
+  nome          String              @unique
   tipo          TipoModoEntrega
-  exigeEndereco Boolean         @default(false)
+  exigeEndereco Boolean             @default(false)
   instrucoes    String?
-  ordem         Int             @default(0)
-  ativo         Boolean         @default(true)
-  criadoEm      DateTime        @default(now())
-  atualizadoEm  DateTime        @updatedAt
+  ordem         Int                 @default(0)
+  ativo         Boolean             @default(true)
+  eventos       EventoModoEntrega[]
+  criadoEm      DateTime            @default(now())
+  atualizadoEm  DateTime            @updatedAt
 }
 
 model Genero {
-  id           Int      @id @default(autoincrement())
-  codigoLegado Int?     @unique
-  nome         String   @unique
-  ativo        Boolean  @default(true)
-  criadoEm     DateTime @default(now())
-  atualizadoEm DateTime @updatedAt
+  id           Int            @id @default(autoincrement())
+  codigoLegado Int?           @unique
+  nome         String         @unique
+  ativo        Boolean        @default(true)
+  eventos      EventoGenero[]
+  criadoEm     DateTime       @default(now())
+  atualizadoEm DateTime       @updatedAt
 }
 
 /// Catálogo de modalidades (Inteira, Meia Estudante, Idoso...). O evento copia daqui e ajusta.
 model ModalidadeModelo {
-  id               Int            @id @default(autoincrement())
-  codigoLegado     Int?           @unique
-  nome             String         @unique
+  id               Int                @id @default(autoincrement())
+  codigoLegado     Int?               @unique
+  nome             String             @unique
   tipo             TipoModalidade
   /// Percentual do preço da inteira: 100 = inteira, 50 = meia, 0 = gratuidade.
-  percentualPreco  Int            @default(100)
+  percentualPreco  Int                @default(100)
   /// Cota máxima da lotação para esta modalidade (lei da meia-entrada: 40). Vazio = sem limite.
   percentualMaximo Int?
   documentoExigido String?
-  ordem            Int            @default(0)
-  ativo            Boolean        @default(true)
-  criadoEm         DateTime       @default(now())
-  atualizadoEm     DateTime       @updatedAt
+  ordem            Int                @default(0)
+  ativo            Boolean            @default(true)
+  eventos          EventoModalidade[]
+  criadoEm         DateTime           @default(now())
+  atualizadoEm     DateTime           @updatedAt
+}
+
+// ---------- Eventos (fase 4) ----------
+
+enum StatusEvento {
+  RASCUNHO
+  PARA_VENDA
+  ESGOTADO
+  ENCERRADO
+  CANCELADO
+}
+
+/// Setor/pista (ingresso por área) ou lugar marcado (cadeira numerada, fase 5).
+enum FormaVenda {
+  SETOR
+  LUGAR_MARCADO
+}
+
+/// Agrupa sessões do mesmo espetáculo (ex.: "Experiência Música e Natureza").
+model GrupoEvento {
+  id           Int      @id @default(autoincrement())
+  codigoLegado Int?     @unique
+  nome         String   @unique
+  ativo        Boolean  @default(true)
+  eventos      Evento[]
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+}
+
+model Evento {
+  id                   Int                    @id @default(autoincrement())
+  codigoLegado         Int?                   @unique
+  nome                 String
+  /// Endereço amigável no site: /evento/<slug>
+  slug                 String                 @unique
+  status               StatusEvento           @default(RASCUNHO)
+  localId              Int
+  local                Local                  @relation(fields: [localId], references: [id])
+  grupoId              Int?
+  grupo                GrupoEvento?           @relation(fields: [grupoId], references: [id])
+  formaVenda           FormaVenda             @default(SETOR)
+  /// Previsão do show.
+  dataShow             DateTime
+  aberturaCasa         DateTime?
+  inicioVenda          DateTime?
+  fimVenda             DateTime?
+  maxPorPedido         Int?
+  maxPorCpf            Int?
+  /// 0 = livre; senão a idade mínima (10, 12, 14, 16, 18).
+  classificacaoEtaria  Int                    @default(0)
+  impressaoPeloSistema Boolean                @default(true)
+  layoutImpressao      String?
+  /// HTML gerado pelo editor visual e higienizado na API.
+  descricao            String?
+  obsInternas          String?
+  avisoVenda           String?
+  politicaEntrega      String?
+  avisoBordero         String?
+  promocao1            String?
+  promocao2            String?
+  videoUrl             String?
+  acessoSomentePorLink Boolean                @default(false)
+  preVendaAtiva        Boolean                @default(false)
+  preVendaMascara      String?
+  preVendaFim          DateTime?
+  modalidades          EventoModalidade[]
+  pontosVenda          EventoPontoVenda[]
+  formasPagamento      EventoFormaPagamento[]
+  modosEntrega         EventoModoEntrega[]
+  generos              EventoGenero[]
+  produtores           EventoProdutor[]
+  criadoEm             DateTime               @default(now())
+  atualizadoEm         DateTime               @updatedAt
+
+  @@index([dataShow])
+  @@index([status])
+  @@index([nome])
+  @@index([localId])
+}
+
+/// Modalidade do evento: copiada do catálogo na criação e ajustável por evento.
+model EventoModalidade {
+  id                 Int               @id @default(autoincrement())
+  eventoId           Int
+  evento             Evento            @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  modalidadeModeloId Int?
+  modelo             ModalidadeModelo? @relation(fields: [modalidadeModeloId], references: [id])
+  nome               String
+  tipo               TipoModalidade
+  percentualPreco    Int
+  percentualMaximo   Int?
+  /// A taxa de conveniência já está inclusa no preço.
+  taxaPorDentro      Boolean           @default(false)
+  habilitada         Boolean           @default(true)
+  ordem              Int               @default(0)
+
+  @@unique([eventoId, nome])
+}
+
+model EventoPontoVenda {
+  eventoId     Int
+  evento       Evento     @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  pontoVendaId Int
+  pontoVenda   PontoVenda @relation(fields: [pontoVendaId], references: [id])
+
+  @@id([eventoId, pontoVendaId])
+}
+
+model EventoFormaPagamento {
+  eventoId         Int
+  evento           Evento         @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  formaPagamentoId Int
+  formaPagamento   FormaPagamento @relation(fields: [formaPagamentoId], references: [id])
+  /// Depois desta data a forma de pagamento deixa de ser aceita neste evento.
+  dataLimite       DateTime?
+
+  @@id([eventoId, formaPagamentoId])
+}
+
+model EventoModoEntrega {
+  eventoId      Int
+  evento        Evento      @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  modoEntregaId Int
+  modoEntrega   ModoEntrega @relation(fields: [modoEntregaId], references: [id])
+  dataLimite    DateTime?
+
+  @@id([eventoId, modoEntregaId])
+}
+
+model EventoGenero {
+  eventoId Int
+  evento   Evento @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  generoId Int
+  genero   Genero @relation(fields: [generoId], references: [id])
+
+  @@id([eventoId, generoId])
+}
+
+model EventoProdutor {
+  eventoId   Int
+  evento     Evento   @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  produtorId Int
+  produtor   Produtor @relation(fields: [produtorId], references: [id])
+  principal  Boolean  @default(false)
+
+  @@id([eventoId, produtorId])
 }

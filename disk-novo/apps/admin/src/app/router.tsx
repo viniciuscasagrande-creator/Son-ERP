@@ -4,6 +4,8 @@ import { menu } from './menu';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { ClientesListPage } from '../features/clientes/ClientesListPage';
 import { ClienteFormPage } from '../features/clientes/ClienteFormPage';
+import { EventosListPage } from '../features/eventos/EventosListPage';
+import { EventoFormPage } from '../features/eventos/EventoFormPage';
 import { ConfiguracaoPage } from '../features/configuracao/ConfiguracaoPage';
 import { ControleAcessoPage } from '../features/controle-acesso/ControleAcessoPage';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -13,6 +15,7 @@ import { EmConstrucao } from '../components/EmConstrucao';
 const prontas: Record<string, React.ReactNode> = {
   '/': <DashboardPage />,
   '/clientes': <ClientesListPage />,
+  '/eventos': <EventosListPage />,
   '/controle-acesso': <ControleAcessoPage />,
   '/configuracao': <ConfiguracaoPage />,
 };
@@ -30,6 +33,14 @@ export const router = createBrowserRouter([
         element: (
           <ExigePermissao permissao="clientes.ver">
             <ClienteFormPage />
+          </ExigePermissao>
+        ),
+      },
+      {
+        path: 'eventos/:id/:aba?',
+        element: (
+          <ExigePermissao permissao="eventos.ver">
+            <EventoFormPage />
           </ExigePermissao>
         ),
       },

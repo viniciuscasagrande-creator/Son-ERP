@@ -14,7 +14,8 @@ type Modelo =
   | 'formaPagamento'
   | 'modoEntrega'
   | 'genero'
-  | 'modalidadeModelo';
+  | 'modalidadeModelo'
+  | 'grupoEvento';
 
 export interface ConfigCadastro {
   modelo: Modelo;

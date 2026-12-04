@@ -68,3 +68,15 @@ export const documentoValido = (v: string) => {
   const d = somenteDigitos(v);
   return d.length === 14 ? cnpjValido(d) : cpfValido(d);
 };
+
+/** "Experiência Música & Natureza 2026" → "experiencia-musica-natureza-2026" */
+export const gerarSlug = (texto: string) =>
+  texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+
+export const slugValido = (v: string) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v) && v.length <= 80;

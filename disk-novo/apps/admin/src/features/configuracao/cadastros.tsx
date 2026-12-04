@@ -1,6 +1,8 @@
 import {
   formatarDocumento,
   formatarTelefone,
+  PercentualFixoModalidade,
+  type TipoModalidade,
   TipoContaRotulo,
   TipoFormaPagamentoRotulo,
   TipoModalidadeRotulo,
@@ -9,7 +11,6 @@ import {
 } from '@disk/shared';
 import type { ConfigCadastroTela } from './CadastroAba';
 
-const PRECO_FIXO: Record<string, number> = { INTEIRA: 100, MEIA: 50, GRATUIDADE: 0 };
 
 // Configuração de cada aba de Configuração > Cadastros. Campos marcados com * são obrigatórios.
 export const cadastros: ConfigCadastroTela[] = [
@@ -150,6 +151,24 @@ export const cadastros: ConfigCadastroTela[] = [
     campos: [{ nome: 'nome', label: 'Nome', obrigatorio: true, inteiro: true }],
   },
   {
+    id: 'grupos-eventos',
+    titulo: 'Grupos de eventos',
+    singular: 'grupo de eventos',
+    novo: 'Novo grupo',
+    rota: '/grupos-eventos',
+    padrao: { nome: '' },
+    colunas: [{ titulo: 'Nome', valor: (r) => <span className="font-medium">{r.nome}</span> }],
+    campos: [
+      {
+        nome: 'nome',
+        label: 'Nome',
+        obrigatorio: true,
+        inteiro: true,
+        dica: 'Agrupa as sessões do mesmo espetáculo (ex.: "Experiência Música e Natureza").',
+      },
+    ],
+  },
+  {
     id: 'modalidades',
     titulo: 'Modalidades',
     singular: 'modalidade',
@@ -184,8 +203,8 @@ export const cadastros: ConfigCadastroTela[] = [
     ],
     // Ao trocar o tipo, já sugere o percentual que a regra exige.
     ajustar: (novo, anterior) =>
-      novo.tipo !== anterior.tipo && PRECO_FIXO[novo.tipo as string] !== undefined
-        ? { ...novo, percentualPreco: String(PRECO_FIXO[novo.tipo as string]) }
+      novo.tipo !== anterior.tipo && PercentualFixoModalidade[novo.tipo as TipoModalidade] !== undefined
+        ? { ...novo, percentualPreco: String(PercentualFixoModalidade[novo.tipo as TipoModalidade]) }
         : novo,
   },
 ];

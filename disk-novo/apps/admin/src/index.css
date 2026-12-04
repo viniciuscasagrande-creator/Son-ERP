@@ -113,3 +113,15 @@
     color: var(--texto-fraco);
   }
 }
+
+/* Texto do editor visual (descrição do evento) e de onde ele for exibido. */
+@layer components {
+  .texto-rico h2 { @apply mt-3 mb-1 text-lg font-semibold; }
+  .texto-rico h3 { @apply mt-2 mb-1 font-semibold; }
+  .texto-rico p { @apply my-1.5; }
+  .texto-rico ul { @apply my-1.5 list-disc pl-6; }
+  .texto-rico ol { @apply my-1.5 list-decimal pl-6; }
+  .texto-rico a { @apply text-texto underline; }
+  .texto-rico blockquote { @apply my-2 border-l-2 pl-3 text-suave; }
+  .texto-rico hr { @apply my-3; }
+}
