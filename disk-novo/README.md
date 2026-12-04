@@ -108,13 +108,17 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 | `GET /api/eventos/:id/estrutura`, `GET /api/eventos/:id/precos?pontoVendaId=` | `eventos.ver` |
 | `POST /api/eventos/:id/areas`, `PATCH`/`DELETE .../areas/:areaId` (inclui `precos` e `taxas`), `PUT .../areas/ordem` | `eventos.editar` ou permissão por evento |
 | `PUT /api/eventos/:id/venda-rapida` | `eventos.editar` (só equipe interna) |
+| `GET /api/caixa/atual`, `POST /api/caixa/abrir\|movimento\|fechar`, `GET /api/caixa`, `GET /api/caixa/:id` | `caixa.operar` (ver caixas dos outros: `financeiro.ver`) |
+| `GET /api/bilheteria/eventos?busca=`, `GET /api/bilheteria/eventos/:id`, `POST /api/bilheteria/vender` | `caixa.operar` |
+| `GET /api/pedidos/:id`, `POST /api/pedidos/:id/impressao` | `vendas.ver` ou o próprio vendedor |
+| `GET /api/clientes/:id/pedidos` | `clientes.ver` |
 
 ## Clientes (fase 2)
 
 - Painel: **Clientes** pesquisa (filtros ficam na URL) e abre `/clientes/:id`; `/clientes/novo` cadastra.
 - Abas do cadastro: Informações (dados + vários endereços, CEP preenche rua/bairro/cidade pelo
   ViaCEP), Preferências (autorizações de contato com data, LGPD), Comentários, Histórico de
-  Pedidos (fase 6), Cartão Fidelidade (fase 12) e Log.
+  Pedidos (últimos 20, com reimpressão), Cartão Fidelidade (fase 12) e Log.
 - `PATCH /api/clientes/:id` aceita edição parcial. Se `enderecos` vier, a lista enviada substitui a
   do cliente (com `id` = atualiza, sem `id` = cria, ausente = remove); sempre fica um principal.
 - O sistema padroniza: nome/endereço em maiúsculas, CPF/telefones/CEP só com dígitos, e-mail em
@@ -165,6 +169,19 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 - **Taxa por dentro** (marcada na modalidade): o cliente paga o preço e o produtor recebe o preço menos a taxa.
 - **Venda Rápida**: os botões (área + modalidade) da bilheteria, na ordem, com prévia do preço.
 - `pnpm test` roda os testes do cálculo de preço.
+
+## Caixa e bilheteria (fase 6)
+
+- **Caixa**: cada operador abre o seu (ponto de venda físico + troco inicial), registra sangria e
+  suprimento e fecha informando o dinheiro contado; o sistema mostra o esperado e a diferença.
+  Um caixa aberto por usuário.
+- **Bilheteria**: escolha o evento, clique na venda rápida ou em qualquer linha da tabela, informe o CPF
+  (opcional; obrigatório o titular nas áreas nominais) e as formas de pagamento (pode dividir; troco só
+  no dinheiro). A venda é uma transação só: confere estoque (sem vender a mais nem com cliques
+  simultâneos), máximo por pedido e por CPF e cota de meia-entrada. Acabou o estoque, o evento vira
+  **Esgotado**; voltou estoque (quantidade aumentada, área nova), volta para **Para venda** sozinho.
+- **Ingresso**: impressão térmica 80 mm, um por página, com QR assinado (`QR_HMAC_SECRET`) e código.
+  A partir da segunda impressão sai "REIMPRESSÃO" e fica no log.
 
 ## Tema claro e escuro
 

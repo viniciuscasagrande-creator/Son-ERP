@@ -15,6 +15,7 @@ export const menu: ItemMenu[] = [
   { rota: '/clientes', titulo: 'Clientes', fase: 2, permissao: P.CLIENTES_VER },
   { rota: '/eventos', titulo: 'Eventos', fase: 4, permissao: P.EVENTOS_VER },
   { rota: '/caixa', titulo: 'Caixa', fase: 6, permissao: P.CAIXA_OPERAR },
+  { rota: '/bilheteria', titulo: 'Bilheteria', fase: 6, permissao: P.CAIXA_OPERAR },
   { rota: '/vendas', titulo: 'Vendas', fase: 7, permissao: P.VENDAS_VER },
   { rota: '/ecommerce', titulo: 'Ecommerce', fase: 8, permissao: P.CONFIGURACAO },
   { rota: '/ticket', titulo: 'Ticket', fase: 9, permissao: P.VENDAS_VER },

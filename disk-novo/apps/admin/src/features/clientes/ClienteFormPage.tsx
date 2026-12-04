@@ -14,6 +14,7 @@ import { Botao, Campo, dataHora, MensagemErro, Selecao } from '../../components/
 import { EnderecosForm } from './EnderecosForm';
 import { ComentariosAba } from './ComentariosAba';
 import { LogClienteAba } from './LogClienteAba';
+import { PedidosClienteAba } from './PedidosClienteAba';
 import { enderecoVazio, type Cliente, type Endereco } from './tipos';
 
 interface Form {
@@ -265,11 +266,7 @@ export function ClienteFormPage() {
         )}
 
         {aba === 'comentarios' && c && <ComentariosAba cliente={c} podeEditar={podeEditar} />}
-        {aba === 'pedidos' && (
-          <p className="text-suave">
-            Os últimos pedidos do cliente aparecem aqui quando o módulo de vendas existir (fase 6).
-          </p>
-        )}
+        {aba === 'pedidos' && c && <PedidosClienteAba clienteId={c.id} />}
         {aba === 'fidelidade' && (
           <p className="text-suave">Cartão fidelidade entra na fase 12 do roadmap.</p>
         )}

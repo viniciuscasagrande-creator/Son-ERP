@@ -20,28 +20,32 @@ enum TemaUsuario {
 }
 
 model Usuario {
-  id            Int                 @id @default(autoincrement())
-  nome          String
-  login         String              @unique
-  email         String?             @unique
-  senhaHash     String
-  ativo         Boolean             @default(true)
+  id              Int                 @id @default(autoincrement())
+  nome            String
+  login           String              @unique
+  email           String?             @unique
+  senhaHash       String
+  ativo           Boolean             @default(true)
   // true = precisa trocar a senha no próximo login (usuário novo ou senha redefinida).
-  trocarSenha   Boolean             @default(true)
+  trocarSenha     Boolean             @default(true)
   // Muda a cada troca de senha ou inativação; invalida refresh tokens antigos.
-  versaoToken   Int                 @default(0)
-  ultimoAcesso  DateTime?
-  tema          TemaUsuario         @default(SISTEMA)
+  versaoToken     Int                 @default(0)
+  ultimoAcesso    DateTime?
+  tema            TemaUsuario         @default(SISTEMA)
   // PRODUTOR = acesso do produtor: só vê os eventos em que é responsável (regra 9).
-  tipo          TipoUsuario         @default(INTERNO)
-  produtorId    Int?
-  produtor      Produtor?           @relation(fields: [produtorId], references: [id])
-  responsavelEm EventoResponsavel[]
-  perfilId      Int
-  perfil        Perfil              @relation(fields: [perfilId], references: [id])
-  comentarios   ClienteComentario[]
-  criadoEm      DateTime            @default(now())
-  atualizadoEm  DateTime            @updatedAt
+  tipo            TipoUsuario         @default(INTERNO)
+  produtorId      Int?
+  produtor        Produtor?           @relation(fields: [produtorId], references: [id])
+  responsavelEm   EventoResponsavel[]
+  perfilId        Int
+  perfil          Perfil              @relation(fields: [perfilId], references: [id])
+  comentarios     ClienteComentario[]
+  criadoEm        DateTime            @default(now())
+  atualizadoEm    DateTime            @updatedAt
+  caixas          Caixa[]
+  vendas          Pedido[]            @relation("PedidoVendedor")
+  cancelamentos   Pedido[]            @relation("PedidoCancelador")
+  movimentosCaixa MovimentoCaixa[]
 }
 
 model Perfil {
@@ -104,6 +108,7 @@ model Cliente {
   comentarios     ClienteComentario[]
   criadoEm        DateTime            @default(now())
   atualizadoEm    DateTime            @updatedAt
+  pedidos         Pedido[]
 
   @@index([nome])
   @@index([celular])
@@ -244,6 +249,8 @@ model PontoVenda {
   taxasArea    AreaTaxa[]
   criadoEm     DateTime           @default(now())
   atualizadoEm DateTime           @updatedAt
+  caixas       Caixa[]
+  pedidos      Pedido[]
 }
 
 model FormaPagamento {
@@ -256,6 +263,8 @@ model FormaPagamento {
   eventos      EventoFormaPagamento[]
   criadoEm     DateTime               @default(now())
   atualizadoEm DateTime               @updatedAt
+  pagamentos   Pagamento[]
+  movimentos   MovimentoCaixa[]
 }
 
 model ModoEntrega {
@@ -270,6 +279,7 @@ model ModoEntrega {
   eventos       EventoModoEntrega[]
   criadoEm      DateTime            @default(now())
   atualizadoEm  DateTime            @updatedAt
+  pedidos       Pedido[]
 }
 
 model Genero {
@@ -376,6 +386,8 @@ model Evento {
   documentos           EventoDocumento[]
   areas                Area[]
   vendaRapida          EventoVendaRapida[]
+  pedidos              Pedido[]
+  ingressos            Ingresso[]
 
   @@index([dataShow])
   @@index([status])
@@ -400,6 +412,7 @@ model EventoModalidade {
   ordem              Int                 @default(0)
   precos             AreaPreco[]
   vendaRapida        EventoVendaRapida[]
+  itensPedido        PedidoItem[]
 
   @@unique([eventoId, nome])
 }
@@ -546,6 +559,7 @@ model Area {
   vendaRapida          EventoVendaRapida[]
   criadoEm             DateTime            @default(now())
   atualizadoEm         DateTime            @updatedAt
+  itensPedido          PedidoItem[]
 
   @@index([eventoId])
 }
@@ -588,4 +602,179 @@ model EventoVendaRapida {
   ordem              Int
 
   @@unique([eventoId, areaId, eventoModalidadeId])
+}
+
+// ---------- Fase 6: vendas no balcão ----------
+
+enum StatusCaixa {
+  ABERTO
+  FECHADO
+}
+
+enum TipoMovimentoCaixa {
+  VENDA
+  SANGRIA
+  SUPRIMENTO
+  ESTORNO
+}
+
+enum StatusPedido {
+  AGUARDANDO_PAGAMENTO
+  PAGO
+  CANCELADO_CLIENTE
+  CANCELADO_EMPRESA
+  ESTORNADO
+}
+
+enum StatusPagamento {
+  PENDENTE
+  PAGO
+  ESTORNADO
+}
+
+enum TipoIngresso {
+  VENDA
+  CORTESIA
+  PROMOTOR
+}
+
+enum StatusIngresso {
+  VALIDO
+  UTILIZADO
+  CANCELADO
+}
+
+/// Caixa de um operador num ponto de venda (um aberto por usuário).
+model Caixa {
+  id            Int              @id @default(autoincrement())
+  usuarioId     Int
+  usuario       Usuario          @relation(fields: [usuarioId], references: [id])
+  pontoVendaId  Int
+  pontoVenda    PontoVenda       @relation(fields: [pontoVendaId], references: [id])
+  status        StatusCaixa      @default(ABERTO)
+  abertoEm      DateTime         @default(now())
+  fechadoEm     DateTime?
+  valorInicial  Int // troco inicial em dinheiro (centavos)
+  /// Dinheiro contado no fechamento; a diferença para o esperado fica registrada.
+  valorContado  Int?
+  valorEsperado Int?
+  observacao    String?
+  movimentos    MovimentoCaixa[]
+  pedidos       Pedido[]
+
+  @@index([usuarioId, status])
+}
+
+model MovimentoCaixa {
+  id               Int                @id @default(autoincrement())
+  caixaId          Int
+  caixa            Caixa              @relation(fields: [caixaId], references: [id])
+  tipo             TipoMovimentoCaixa
+  formaPagamentoId Int?
+  formaPagamento   FormaPagamento?    @relation(fields: [formaPagamentoId], references: [id])
+  valor            Int // sempre positivo; o tipo diz se entra ou sai
+  pedidoId         Int?
+  pedido           Pedido?            @relation(fields: [pedidoId], references: [id])
+  descricao        String?
+  usuarioId        Int
+  usuario          Usuario            @relation(fields: [usuarioId], references: [id])
+  criadoEm         DateTime           @default(now())
+
+  @@index([caixaId])
+}
+
+model Pedido {
+  id                 Int              @id @default(autoincrement())
+  codigoLegado       Int?             @unique
+  codigo             String           @unique // ex.: K7M2QX9P
+  eventoId           Int
+  evento             Evento           @relation(fields: [eventoId], references: [id])
+  clienteId          Int?
+  cliente            Cliente?         @relation(fields: [clienteId], references: [id])
+  pontoVendaId       Int
+  pontoVenda         PontoVenda       @relation(fields: [pontoVendaId], references: [id])
+  vendedorId         Int? // null = site
+  vendedor           Usuario?         @relation("PedidoVendedor", fields: [vendedorId], references: [id])
+  caixaId            Int?
+  caixa              Caixa?           @relation(fields: [caixaId], references: [id])
+  modoEntregaId      Int?
+  modoEntrega        ModoEntrega?     @relation(fields: [modoEntregaId], references: [id])
+  status             StatusPedido     @default(AGUARDANDO_PAGAMENTO)
+  /// Valores em centavos: subtotal = ingressos, taxas = conveniência, total = o que o cliente paga.
+  subtotal           Int
+  taxas              Int
+  desconto           Int              @default(0)
+  total              Int
+  comissao           Int              @default(0)
+  quantidade         Int
+  criadoEm           DateTime         @default(now())
+  pagoEm             DateTime?
+  canceladoEm        DateTime?
+  canceladoPorId     Int?
+  canceladoPor       Usuario?         @relation("PedidoCancelador", fields: [canceladoPorId], references: [id])
+  motivoCancelamento String?
+  itens              PedidoItem[]
+  pagamentos         Pagamento[]
+  movimentos         MovimentoCaixa[]
+
+  @@index([eventoId, status])
+  @@index([clienteId])
+  @@index([criadoEm])
+}
+
+/// Linha do pedido: N ingressos de uma área numa modalidade, com os valores unitários da hora da venda.
+model PedidoItem {
+  id                 Int              @id @default(autoincrement())
+  pedidoId           Int
+  pedido             Pedido           @relation(fields: [pedidoId], references: [id])
+  areaId             Int
+  area               Area             @relation(fields: [areaId], references: [id])
+  eventoModalidadeId Int
+  modalidade         EventoModalidade @relation(fields: [eventoModalidadeId], references: [id])
+  quantidade         Int
+  valorUnitario      Int // preço do ingresso
+  taxaUnitaria       Int
+  totalUnitario      Int // o que o cliente paga por ingresso
+  comissaoUnitaria   Int              @default(0)
+  taxaPorDentro      Boolean          @default(false)
+  ingressos          Ingresso[]
+}
+
+model Pagamento {
+  id               Int             @id @default(autoincrement())
+  pedidoId         Int
+  pedido           Pedido          @relation(fields: [pedidoId], references: [id])
+  formaPagamentoId Int
+  formaPagamento   FormaPagamento  @relation(fields: [formaPagamentoId], references: [id])
+  valor            Int
+  /// Dinheiro: quanto o cliente entregou (o troco é valorRecebido - valor).
+  valorRecebido    Int?
+  parcelas         Int             @default(1)
+  status           StatusPagamento @default(PAGO)
+  gateway          String?
+  codigoTransacao  String?
+  /// Cartão no balcão: autorização (NSU) da maquininha, opcional.
+  autorizacao      String?
+  pagoEm           DateTime?
+  criadoEm         DateTime        @default(now())
+}
+
+model Ingresso {
+  id            Int            @id @default(autoincrement())
+  codigo        String         @unique // vai no QR junto com a assinatura HMAC
+  pedidoItemId  Int
+  pedidoItem    PedidoItem     @relation(fields: [pedidoItemId], references: [id])
+  eventoId      Int
+  evento        Evento         @relation(fields: [eventoId], references: [id])
+  tipo          TipoIngresso   @default(VENDA)
+  status        StatusIngresso @default(VALIDO)
+  nomeTitular   String?
+  cpfTitular    String?
+  impressoes    Int            @default(0)
+  impressoEm    DateTime?
+  validadoEm    DateTime?
+  validadoPorId Int?
+  criadoEm      DateTime       @default(now())
+
+  @@index([eventoId, status])
 }

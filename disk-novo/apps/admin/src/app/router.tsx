@@ -11,6 +11,9 @@ import { ControleAcessoPage } from '../features/controle-acesso/ControleAcessoPa
 import { LoginPage } from '../features/auth/LoginPage';
 import { TrocarSenhaPage } from '../features/auth/TrocarSenhaPage';
 import { EmConstrucao } from '../components/EmConstrucao';
+import { CaixaPage } from '../features/caixa/CaixaPage';
+import { BilheteriaPage } from '../features/bilheteria/BilheteriaPage';
+import { ImprimirPedidoPage } from '../features/vendas/ImprimirPedidoPage';
 
 const prontas: Record<string, React.ReactNode> = {
   '/': <DashboardPage />,
@@ -18,10 +21,14 @@ const prontas: Record<string, React.ReactNode> = {
   '/eventos': <EventosListPage />,
   '/controle-acesso': <ControleAcessoPage />,
   '/configuracao': <ConfiguracaoPage />,
+  '/caixa': <CaixaPage />,
+  '/bilheteria': <BilheteriaPage />,
 };
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // Fora do layout: página só com os ingressos, para a impressora.
+  { path: '/imprimir/pedido/:id', element: <ImprimirPedidoPage /> },
   {
     path: '/',
     element: <Layout />,

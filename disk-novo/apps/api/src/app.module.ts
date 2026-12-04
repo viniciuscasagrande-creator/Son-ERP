@@ -12,6 +12,8 @@ import { CadastrosModule } from './cadastros/cadastros.module';
 import { ArmazenamentoModule } from './armazenamento/armazenamento.module';
 import { EventosModule } from './eventos/eventos.module';
 import { EstruturaModule } from './estrutura/estrutura.module';
+import { CaixaModule } from './caixa/caixa.module';
+import { VendasModule } from './vendas/vendas.module';
 
 @Module({
   imports: [
@@ -27,6 +29,8 @@ import { EstruturaModule } from './estrutura/estrutura.module';
     ArmazenamentoModule,
     EventosModule,
     EstruturaModule,
+    CaixaModule,
+    VendasModule,
     // Próximos módulos (um por menu do Sige):
     // vendas, pagamentos, ingressos, caixa, financeiro, relatorios...
   ],

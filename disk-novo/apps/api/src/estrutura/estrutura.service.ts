@@ -294,7 +294,7 @@ export class EstruturaService {
   }
 
   /** Taxa da própria área ou da mais próxima acima dela. */
-  private taxaEfetiva(e: Estrutura, area: AreaCarregada, pontoVendaId: number): { taxa: Taxa; origem: string } | null {
+  taxaEfetiva(e: Estrutura, area: AreaCarregada, pontoVendaId: number): { taxa: Taxa; origem: string } | null {
     for (let a: AreaCarregada | null = area; a; a = a.paiId ? this.area(e, a.paiId) : null) {
       const t = a.taxas.find((x) => x.pontoVendaId === pontoVendaId);
       if (t) return { taxa: t, origem: a.nome };
@@ -302,12 +302,12 @@ export class EstruturaService {
     return null;
   }
 
-  private bloqueadaNaArvore(e: Estrutura, area: AreaCarregada) {
+  bloqueadaNaArvore(e: Estrutura, area: AreaCarregada) {
     for (let a: AreaCarregada | null = area; a; a = a.paiId ? this.area(e, a.paiId) : null) if (a.bloqueada) return true;
     return false;
   }
 
-  private caminho(e: Estrutura, area: AreaCarregada) {
+  caminho(e: Estrutura, area: AreaCarregada) {
     const nomes: string[] = [];
     for (let a: AreaCarregada | null = area; a; a = a.paiId ? this.area(e, a.paiId) : null) nomes.unshift(a.nome);
     return nomes.join(' > ');
@@ -338,7 +338,21 @@ export class EstruturaService {
     return r;
   }
 
+  /**
+   * Evento esgotado que voltou a ter ingresso (quantidade aumentada, área nova, cancelamento)
+   * volta sozinho para "Para venda".
+   */
+  async reabrirSeEsgotado(tx: Prisma.TransactionClient, eventoId: number) {
+    const ev = await tx.evento.findUnique({ where: { id: eventoId }, select: { status: true } });
+    if (ev?.status !== 'ESGOTADO') return;
+    const temEstoque = await tx.area.count({ where: { eventoId, filhas: { none: {} }, quantidadeDisponivel: { gt: 0 } } });
+    if (!temEstoque) return;
+    await tx.evento.update({ where: { id: eventoId }, data: { status: 'PARA_VENDA' } });
+    await this.auditoria.registrar({ acao: 'STATUS_PARA_VENDA', entidade: 'Evento', entidadeId: eventoId, antes: { status: 'ESGOTADO' }, depois: { status: 'PARA_VENDA' }, tx });
+  }
+
   private async registrar(tx: Prisma.TransactionClient, eventoId: number, antes: Estrutura, acao: string) {
+    await this.reabrirSeEsgotado(tx, eventoId);
     const depois = await this.carregar(eventoId, tx);
     const ra = this.retrato(antes);
     const rd = this.retrato(depois);

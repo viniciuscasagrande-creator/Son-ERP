@@ -54,7 +54,7 @@ Leia-o antes de implementar uma fase nova.
 - Fase 2: Clientes completo. API com pesquisa (inclui status), criar, `PATCH` parcial com
   sincronização da lista de endereços, comentários; painel com pesquisa paginada e cadastro com abas
   (`features/clientes/ClienteFormPage.tsx`). Endereços entram no log achatados como `endereco#<id>.<campo>`.
-- Histórico de pedidos e cartão fidelidade são abas reservadas (fases 6 e 12).
+- Cartão fidelidade é aba reservada (fase 12).
 - Fase 3: cadastros base no menu **Configuração** (abas Locais, Produtores, Pontos de venda,
   Formas de pagamento, Modos de entrega, Gêneros, Modalidades). API genérica em `src/cadastros/`:
   um `CadastroService` + controller gerado por `criarCadastroController` para cada cadastro; regras
@@ -92,5 +92,15 @@ Leia-o antes de implementar uma fase nova.
   Produtor responsável edita áreas/preços com as permissões por evento `editar-areas`/`editar-precos`
   (`EventosService.exigirNoEvento`); taxas e venda rápida só a equipe interna. "Para venda" agora exige
   uma área com quantidade e preço. Log: `area #<id>.<campo>`, `area #<id>.preco <modalidade>`, `vendaRapida`.
-- Próximo: fase 5b (lugar marcado: gerar fileiras/lugares por área e mapa) e depois fase 6 (Vendas no balcão).
+- Fase 6: Caixa e Bilheteria. API em `src/caixa/` e `src/vendas/`. `VendasService.vender` faz tudo numa
+  transação: `SELECT ... FOR UPDATE` no evento, baixa de estoque condicional (`updateMany` com
+  `quantidadeDisponivel >= n`), limites por pedido/CPF, cota de meia (`percentualMaximo` da modalidade sobre a
+  capacidade), titulares nas áreas nominais, pagamentos somando o total exato (troco só em dinheiro),
+  movimento VENDA no caixa e status Esgotado. `EstruturaService.reabrirSeEsgotado(tx, eventoId)` devolve o
+  evento para Para venda quando volta estoque: chame-o também no cancelamento (fase 7).
+  Valores de cada item ficam congelados no `PedidoItem`. QR = `DI1.<codigo>.<hmac16>` (`vendas/codigos.ts`).
+  Painel: `features/caixa`, `features/bilheteria` e `/imprimir/pedido/:id` (fora do layout; o CSS do papel
+  `.papel-ingresso` é a única exceção à regra das cores do tema: preto no branco sempre).
+- Pendente da fase 5: 5b (lugar marcado: fileiras/lugares por área e mapa).
+- Próximo: fase 7 (pesquisa de vendas, detalhe do pedido, cancelamento com devolução de estoque e estorno).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.

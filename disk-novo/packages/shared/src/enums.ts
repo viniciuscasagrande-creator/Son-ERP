@@ -36,15 +36,6 @@ export const TemaUsuarioRotulo: Record<TemaUsuario, string> = {
   SISTEMA: 'Sistema',
 };
 
-export const StatusPedido = {
-  AGUARDANDO_PAGAMENTO: 'AGUARDANDO_PAGAMENTO',
-  PAGO: 'PAGO',
-  CANCELADO_CLIENTE: 'CANCELADO_CLIENTE',
-  CANCELADO_EMPRESA: 'CANCELADO_EMPRESA',
-  ESTORNADO: 'ESTORNADO',
-} as const;
-export type StatusPedido = (typeof StatusPedido)[keyof typeof StatusPedido];
-
 export const StatusClienteRotulo: Record<StatusCliente, string> = {
   NORMAL: 'Normal',
   BLOQUEADO: 'Bloqueado',
@@ -187,3 +178,38 @@ export const StatusDocumentoRotulo: Record<StatusDocumento, string> = {
   APROVADO: 'Aprovado',
   RECUSADO: 'Recusado',
 };
+
+// ---------- Vendas e caixa (fase 6) ----------
+
+export const StatusPedido = {
+  AGUARDANDO_PAGAMENTO: 'AGUARDANDO_PAGAMENTO',
+  PAGO: 'PAGO',
+  CANCELADO_CLIENTE: 'CANCELADO_CLIENTE',
+  CANCELADO_EMPRESA: 'CANCELADO_EMPRESA',
+  ESTORNADO: 'ESTORNADO',
+} as const;
+export type StatusPedido = (typeof StatusPedido)[keyof typeof StatusPedido];
+export const StatusPedidoRotulo: Record<StatusPedido, string> = {
+  AGUARDANDO_PAGAMENTO: 'Aguardando pagamento',
+  PAGO: 'Pago',
+  CANCELADO_CLIENTE: 'Cancelado pelo cliente',
+  CANCELADO_EMPRESA: 'Cancelado pela empresa',
+  ESTORNADO: 'Estornado',
+};
+
+export const TipoMovimentoCaixa = { VENDA: 'VENDA', SANGRIA: 'SANGRIA', SUPRIMENTO: 'SUPRIMENTO', ESTORNO: 'ESTORNO' } as const;
+export type TipoMovimentoCaixa = (typeof TipoMovimentoCaixa)[keyof typeof TipoMovimentoCaixa];
+export const TipoMovimentoCaixaRotulo: Record<TipoMovimentoCaixa, string> = {
+  VENDA: 'Venda',
+  SANGRIA: 'Sangria',
+  SUPRIMENTO: 'Suprimento',
+  ESTORNO: 'Estorno',
+};
+
+export const StatusIngresso = { VALIDO: 'VALIDO', UTILIZADO: 'UTILIZADO', CANCELADO: 'CANCELADO' } as const;
+export type StatusIngresso = (typeof StatusIngresso)[keyof typeof StatusIngresso];
+export const StatusIngressoRotulo: Record<StatusIngresso, string> = { VALIDO: 'Válido', UTILIZADO: 'Utilizado', CANCELADO: 'Cancelado' };
+
+export const TipoIngresso = { VENDA: 'VENDA', CORTESIA: 'CORTESIA', PROMOTOR: 'PROMOTOR' } as const;
+export type TipoIngresso = (typeof TipoIngresso)[keyof typeof TipoIngresso];
+export const TipoIngressoRotulo: Record<TipoIngresso, string> = { VENDA: 'Venda', CORTESIA: 'Cortesia', PROMOTOR: 'Promotor' };
