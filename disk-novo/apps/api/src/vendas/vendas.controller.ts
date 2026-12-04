@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { Permissao } from '../common/decorators';
-import { ImpressaoDto, VenderDto } from './vendas.dto';
+import { CancelarPedidoDto, ImpressaoDto, LoteDto, PesquisarPedidosDto, VenderDto } from './vendas.dto';
 import { VendasService } from './vendas.service';
 
 @Controller()
@@ -23,6 +23,40 @@ export class VendasController {
   @Permissao('caixa.operar')
   vender(@Body() dto: VenderDto) {
     return this.service.vender(dto);
+  }
+
+  @Get('pedidos')
+  @Permissao('vendas.ver')
+  pesquisar(@Query() f: PesquisarPedidosDto) {
+    return this.service.pesquisar(f);
+  }
+
+  /** Quem já vendeu alguma vez (filtro "Vendedor" da pesquisa). */
+  @Get('pedidos/vendedores')
+  @Permissao('vendas.ver')
+  vendedores() {
+    return this.service.vendedores();
+  }
+
+  /** `?ids=1,2,3` (até 50), para a impressão em lote. */
+  @Get('pedidos/lote')
+  lote(@Query('ids') ids = '') {
+    const lista = ids.split(',').filter(Boolean).map(Number);
+    if (!lista.length || lista.length > 50 || lista.some((n) => !Number.isInteger(n) || n < 1)) {
+      throw new BadRequestException('Informe de 1 a 50 pedidos');
+    }
+    return this.service.lote(lista);
+  }
+
+  @Post('pedidos/impressao-lote')
+  impressaoLote(@Body() dto: LoteDto) {
+    return this.service.impressaoLote(dto.pedidos);
+  }
+
+  @Post('pedidos/:id/cancelar')
+  @Permissao('vendas.cancelar')
+  cancelar(@Param('id', ParseIntPipe) id: number, @Body() dto: CancelarPedidoDto) {
+    return this.service.cancelar(id, dto);
   }
 
   /** O service libera para quem tem `vendas.ver` ou para o próprio vendedor. */

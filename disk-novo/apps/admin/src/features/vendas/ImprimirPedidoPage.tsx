@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { formatarCpf, formatarDinheiro, rotuloClassificacao } from '@disk/shared';
@@ -11,51 +11,57 @@ const dataHoraLonga = (d: string) =>
   new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
- * Ingressos para impressora térmica (80 mm), um por página. Abre em janela própria,
- * registra a impressão (a partir da 2ª vira "reimpressão" no log) e chama a impressão do navegador.
- * O papel é sempre preto no branco, independente do tema da tela.
+ * Ingressos para impressora térmica (80 mm), um por página. Abre em janela própria
+ * (`/imprimir/pedido/:id` ou, em lote, `/imprimir/pedidos?ids=1,2,3`), registra a impressão
+ * (a partir da 2ª vira "reimpressão" no log) e chama a impressão do navegador.
+ * O papel é sempre preto no branco, independente do tema da tela. Só pedidos pagos saem.
  */
 export function ImprimirPedidoPage() {
   const s = useSessao();
   const { id } = useParams();
-  const pedido = useQuery({ queryKey: ['pedido', Number(id)], queryFn: () => api<Pedido>(`/pedidos/${id}`), enabled: !!s });
-  const [qrs, setQrs] = useState<Record<string, string>>({});
+  const [busca] = useSearchParams();
+  const ids = id ?? busca.get('ids') ?? '';
+  const pedidos = useQuery({ queryKey: ['pedidos-lote', ids], queryFn: () => api<Pedido[]>(`/pedidos/lote?ids=${ids}`), enabled: !!s && !!ids });
+  const [qrs, setQrs] = useState<Record<string, string> | null>(null);
   const [erro, setErro] = useState('');
   const registrado = useRef(false);
+  const pagos = (pedidos.data ?? []).filter((p) => p.status === 'PAGO' && p.itens.some((i) => i.ingressos.some((x) => x.status === 'VALIDO')));
 
   useEffect(() => {
-    const p = pedido.data;
-    if (!p) return;
-    const ingressos = p.itens.flatMap((i) => i.ingressos).filter((x) => x.status === 'VALIDO');
+    if (!pedidos.data) return;
+    const ingressos = pedidos.data.filter((p) => p.status === 'PAGO').flatMap((p) => p.itens.flatMap((i) => i.ingressos)).filter((x) => x.status === 'VALIDO');
     Promise.all(ingressos.map(async (x) => [x.codigo, await QRCode.toString(x.qr, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })] as const))
       .then((lista) => setQrs(Object.fromEntries(lista)))
       .catch(() => setErro('Não consegui gerar o QR code'));
-  }, [pedido.data]);
+  }, [pedidos.data]);
 
-  const pronto = pedido.data && Object.keys(qrs).length > 0;
+  const total = qrs ? Object.keys(qrs).length : 0;
   useEffect(() => {
-    if (!pronto || registrado.current) return;
+    if (!total || registrado.current) return;
     registrado.current = true;
-    enviar(`/pedidos/${id}/impressao`, 'POST', {})
+    enviar('/pedidos/impressao-lote', 'POST', { pedidos: pagos.map((p) => p.id) })
       .then(() => setTimeout(() => window.print(), 300))
       .catch((e: Error) => setErro(e.message));
-  }, [pronto, id]);
+  }, [total, pagos]);
 
   if (!s) return <Navigate to="/login" replace />;
-  if (pedido.error || erro) return <p className="p-6 text-perigo">{erro || (pedido.error as Error).message}</p>;
-  if (!pronto) return <p className="p-6 text-suave">Preparando ingressos...</p>;
-  const p = pedido.data;
+  if (pedidos.error || erro) return <p className="p-6 text-perigo">{erro || (pedidos.error as Error).message}</p>;
+  if (!qrs) return <p className="p-6 text-suave">Preparando ingressos...</p>;
+  if (!total) return <p className="p-6 text-suave">Nenhum ingresso válido para imprimir (só pedidos pagos têm ingressos).</p>;
 
   return (
     <div className="papel-ingresso">
       <div className="nao-imprimir">
         <button type="button" onClick={() => window.print()}>Imprimir de novo</button>
         <button type="button" onClick={() => window.close()}>Fechar</button>
+        <span>{total} ingresso(s){pagos.length > 1 ? ` de ${pagos.length} pedidos` : ''}</span>
       </div>
-      {p.itens.flatMap((item) =>
-        item.ingressos
-          .filter((x) => x.status === 'VALIDO')
-          .map((x) => <Ingresso key={x.id} pedido={p} item={item} ingresso={x} qr={qrs[x.codigo]} />),
+      {pagos.flatMap((p) =>
+        p.itens.flatMap((item) =>
+          item.ingressos
+            .filter((x) => x.status === 'VALIDO')
+            .map((x) => <Ingresso key={x.id} pedido={p} item={item} ingresso={x} qr={qrs[x.codigo]} />),
+        ),
       )}
     </div>
   );

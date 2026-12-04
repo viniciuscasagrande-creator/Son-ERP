@@ -1,4 +1,4 @@
-import type { StatusIngresso, StatusPedido, TipoIngresso, TipoModalidade } from '@disk/shared';
+import type { StatusIngresso, StatusPagamento, StatusPedido, TipoIngresso, TipoModalidade } from '@disk/shared';
 
 export interface IngressoPedido {
   id: number;
@@ -31,9 +31,15 @@ export interface Pedido {
     classificacaoEtaria: number;
     local: { nome: string; rua: string | null; numero: string | null; bairro: string | null; cidade: string; uf: string };
   };
-  cliente: { id: number; nome: string; cpf: string | null } | null;
+  cliente: { id: number; nome: string; cpf: string | null; email: string | null; celular: string | null } | null;
   pontoVenda: { id: number; nome: string };
   vendedor: { id: number; nome: string } | null;
+  caixaId: number | null;
+  modoEntrega: { id: number; nome: string } | null;
+  comissao: number;
+  canceladoEm: string | null;
+  canceladoPor: { id: number; nome: string } | null;
+  motivoCancelamento: string | null;
   itens: {
     id: number;
     quantidade: number;
@@ -51,6 +57,8 @@ export interface Pedido {
     valorRecebido: number | null;
     parcelas: number;
     autorizacao: string | null;
+    codigoTransacao: string | null;
+    status: StatusPagamento;
     formaPagamento: { id: number; nome: string; tipo: string };
   }[];
 }
@@ -77,4 +85,27 @@ export interface Caixa {
   usuario: { id: number; nome: string; login: string };
   pontoVenda: { id: number; nome: string; tipo: string };
   resumo?: ResumoCaixa;
+}
+
+/** Linha da Pesquisa de Vendas. */
+export interface PedidoResumo {
+  id: number;
+  codigo: string;
+  status: StatusPedido;
+  total: number;
+  quantidade: number;
+  criadoEm: string;
+  cliente: { id: number; nome: string; cpf: string | null } | null;
+  evento: { id: number; nome: string; dataShow: string };
+  pontoVenda: { nome: string };
+  vendedor: { nome: string } | null;
+  pagamentos: { valor: number; status: StatusPagamento; formaPagamento: { nome: string } }[];
+}
+
+export interface PesquisaPedidos {
+  itens: PedidoResumo[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pagos: { pedidos: number; ingressos: number; valor: number };
 }

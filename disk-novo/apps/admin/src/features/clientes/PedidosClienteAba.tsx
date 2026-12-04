@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { formatarDinheiro, StatusPedidoRotulo, type StatusPedido } from '@disk/shared';
 import { api } from '../../lib/api';
@@ -34,7 +35,9 @@ export function PedidosClienteAba({ clienteId }: { clienteId: number }) {
           <tbody>
             {q.data?.map((p) => (
               <tr key={p.id} className="border-t">
-                <td className="px-3 py-2 font-mono">{p.codigo}</td>
+                <td className="px-3 py-2 font-mono">
+                  {podeImprimir ? <Link to={`/vendas/${p.id}`} className="underline">{p.codigo}</Link> : p.codigo}
+                </td>
                 <td className="px-3 py-2 whitespace-nowrap">{dataHora(p.criadoEm)}</td>
                 <td className="px-3 py-2">
                   {p.evento.nome}

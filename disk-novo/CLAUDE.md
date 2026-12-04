@@ -102,5 +102,11 @@ Leia-o antes de implementar uma fase nova.
   Painel: `features/caixa`, `features/bilheteria` e `/imprimir/pedido/:id` (fora do layout; o CSS do papel
   `.papel-ingresso` é a única exceção à regra das cores do tema: preto no branco sempre).
 - Pendente da fase 5: 5b (lugar marcado: fileiras/lugares por área e mapa).
-- Próximo: fase 7 (pesquisa de vendas, detalhe do pedido, cancelamento com devolução de estoque e estorno).
+- Fase 7: Pesquisa de vendas (`GET /api/pedidos`, filtros em `PesquisarPedidosDto`), detalhe `/vendas/:id`,
+  cancelamento (`VendasService.cancelar`: trava evento e pedido nessa ordem, devolve estoque, ingressos
+  CANCELADO, pagamentos ESTORNADO + movimento ESTORNO no caixa aberto de quem cancela, `reabrirSeEsgotado`)
+  e impressão em lote (`/imprimir/pedidos?ids=`). Produtor: só eventos onde é responsável com a flag `vendas`;
+  não cancela. O perfil "Produtor" do seed agora tem `vendas.ver`.
+- Próximo: fase 8 (site e e-commerce: páginas do evento, carrinho com reserva temporária, checkout, gateway,
+  webhook, e-mail com e-ticket).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.

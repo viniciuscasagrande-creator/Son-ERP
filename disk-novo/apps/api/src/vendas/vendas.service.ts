@@ -1,23 +1,25 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
-import { calcularPreco, cpfValido, formatarDinheiro } from '@disk/shared';
+import { calcularPreco, cpfValido, formatarDinheiro, somenteDigitos } from '@disk/shared';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CaixaService } from '../caixa/caixa.service';
 import { contexto } from '../common/contexto';
 import { EstruturaService } from '../estrutura/estrutura.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { conteudoQr, gerarCodigo } from './codigos';
-import { VenderDto } from './vendas.dto';
+import { CancelarPedidoDto, PesquisarPedidosDto, VenderDto } from './vendas.dto';
 
 /** Pedidos que ocupam lugar (contam para estoque, cota de meia e limite por CPF). */
 const ATIVOS = ['PAGO', 'AGUARDANDO_PAGAMENTO'] as const;
 
 const incluirPedido = {
   evento: { select: { id: true, nome: true, dataShow: true, aberturaCasa: true, classificacaoEtaria: true, local: { select: { nome: true, rua: true, numero: true, bairro: true, cidade: true, uf: true } } } },
-  cliente: { select: { id: true, nome: true, cpf: true } },
+  cliente: { select: { id: true, nome: true, cpf: true, email: true, celular: true } },
   pontoVenda: { select: { id: true, nome: true } },
   vendedor: { select: { id: true, nome: true } },
+  canceladoPor: { select: { id: true, nome: true } },
+  modoEntrega: { select: { id: true, nome: true } },
   itens: {
     include: {
       area: { select: { id: true, nome: true } },
@@ -32,6 +34,9 @@ const incluirPedido = {
 type PedidoCompleto = Prisma.PedidoGetPayload<{ include: typeof incluirPedido }>;
 
 const agora = () => new Date();
+/** "2026-12-04" vale o dia inteiro (no fuso do servidor); data com hora vale como veio. */
+const inicioDoDia = (d: string) => new Date(d.length === 10 ? `${d}T00:00:00` : d);
+const fimDoDia = (d: string) => new Date(d.length === 10 ? `${d}T23:59:59.999` : d);
 
 /** Bilheteria (PDV): eventos à venda no ponto do caixa, painel de preços e a venda em si. */
 @Injectable()
@@ -283,15 +288,162 @@ export class VendasService {
   async pedido(id: number) {
     const p = await this.prisma.pedido.findUnique({ where: { id }, include: incluirPedido });
     if (!p) throw new NotFoundException('Pedido não encontrado');
-    this.garantirAcessoPedido(p);
+    await this.garantirAcessoPedido(p);
     return this.comQr(p);
+  }
+
+  /** Vários pedidos de uma vez, na ordem pedida (impressão em lote). */
+  async lote(ids: number[]) {
+    const lista = await this.prisma.pedido.findMany({ where: { id: { in: ids } }, include: incluirPedido });
+    if (lista.length !== new Set(ids).size) throw new NotFoundException('Pedido não encontrado');
+    for (const p of lista) await this.garantirAcessoPedido(p);
+    const porId = new Map(lista.map((p) => [p.id, p]));
+    return [...new Set(ids)].map((id) => this.comQr(porId.get(id)!));
+  }
+
+  /** Registra a impressão de vários pedidos (só entram os pagos com ingresso válido; os outros são ignorados). */
+  async impressaoLote(ids: number[]) {
+    const lista = await this.lote(ids);
+    const pagos = lista.filter((p) => p.status === 'PAGO' && p.itens.some((i) => i.ingressos.some((x) => x.status === 'VALIDO')));
+    for (const p of pagos) await this.registrarImpressao(p.id);
+    return { impressos: pagos.length, ignorados: lista.length - pagos.length };
+  }
+
+  async vendedores() {
+    return this.prisma.usuario.findMany({ where: { vendas: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: 'asc' } });
+  }
+
+  /** Pesquisa de Vendas. Produtor só vê os eventos em que é responsável com a permissão "Vendas". */
+  async pesquisar(f: PesquisarPedidosDto) {
+    const u = contexto.atual().usuario!;
+    const e: Prisma.PedidoWhereInput[] = [];
+    if (f.codigo?.trim()) {
+      const c = f.codigo.trim().toUpperCase();
+      e.push({ OR: [{ codigo: c }, { itens: { some: { ingressos: { some: { codigo: c } } } } }] });
+    }
+    if (f.cliente?.trim()) {
+      const t = f.cliente.trim();
+      const d = somenteDigitos(t);
+      e.push(d.length >= 3 && /^[\d.\-\s]+$/.test(t) ? { cliente: { cpf: { startsWith: d } } } : { cliente: { nome: { contains: t, mode: 'insensitive' } } });
+    }
+    if (f.email?.trim()) e.push({ cliente: { email: { contains: f.email.trim(), mode: 'insensitive' } } });
+    if (f.formaPagamentoId) e.push({ pagamentos: { some: { formaPagamentoId: f.formaPagamentoId } } });
+    if (f.statusPagamento) e.push({ pagamentos: { some: { status: f.statusPagamento } } });
+    if (f.transacao?.trim()) {
+      const t = f.transacao.trim();
+      e.push({ pagamentos: { some: { OR: [{ codigoTransacao: t }, { autorizacao: t }] } } });
+    }
+    if (f.status) e.push({ status: f.status === 'CANCELADOS' ? { in: ['CANCELADO_CLIENTE', 'CANCELADO_EMPRESA', 'ESTORNADO'] } : f.status });
+    if (f.de) e.push({ criadoEm: { gte: inicioDoDia(f.de) } });
+    if (f.ate) e.push({ criadoEm: { lte: fimDoDia(f.ate) } });
+    if (u.tipoUsuario === 'PRODUTOR') e.push({ evento: { responsaveis: { some: { usuarioId: u.id, permissoes: { has: 'vendas' } } } } });
+    const where: Prisma.PedidoWhereInput = {
+      eventoId: f.eventoId,
+      vendedorId: f.vendedorId,
+      pontoVendaId: f.pontoVendaId,
+      modoEntregaId: f.modoEntregaId,
+      AND: e,
+    };
+    const [itens, total, soma] = await this.prisma.$transaction([
+      this.prisma.pedido.findMany({
+        where,
+        orderBy: { id: 'desc' },
+        skip: (f.page - 1) * f.pageSize,
+        take: f.pageSize,
+        select: {
+          id: true,
+          codigo: true,
+          status: true,
+          total: true,
+          quantidade: true,
+          criadoEm: true,
+          cliente: { select: { id: true, nome: true, cpf: true } },
+          evento: { select: { id: true, nome: true, dataShow: true } },
+          pontoVenda: { select: { nome: true } },
+          vendedor: { select: { nome: true } },
+          pagamentos: { select: { valor: true, status: true, formaPagamento: { select: { nome: true } } }, orderBy: { id: 'asc' } },
+        },
+      }),
+      this.prisma.pedido.count({ where }),
+      this.prisma.pedido.aggregate({ where: { AND: [where, { status: 'PAGO' }] }, _sum: { total: true, quantidade: true }, _count: true }),
+    ]);
+    return {
+      itens,
+      total,
+      page: f.page,
+      pageSize: f.pageSize,
+      pagos: { pedidos: soma._count, ingressos: soma._sum.quantidade ?? 0, valor: soma._sum.total ?? 0 },
+    };
+  }
+
+  /**
+   * Cancela o pedido inteiro: ingressos cancelados, estoque devolvido às áreas, pagamentos estornados
+   * (lançados como ESTORNO no caixa aberto de quem cancela; devolver dinheiro exige caixa com saldo)
+   * e o evento volta a "Para venda" se estava esgotado. Tudo numa transação.
+   */
+  async cancelar(id: number, dto: CancelarPedidoDto) {
+    const u = contexto.atual().usuario!;
+    if (u.tipoUsuario === 'PRODUTOR') throw new ForbiddenException('O cancelamento é feito só pela equipe da Disk');
+    await this.prisma.$transaction(async (tx) => {
+      const base = await tx.pedido.findUnique({ where: { id }, select: { eventoId: true } });
+      if (!base) throw new NotFoundException('Pedido não encontrado');
+      // Mesma ordem de travas da venda (evento, depois pedido) para não haver impasse.
+      await tx.$queryRaw`SELECT id FROM "Evento" WHERE id = ${base.eventoId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "Pedido" WHERE id = ${id} FOR UPDATE`;
+      const p = await tx.pedido.findUniqueOrThrow({ where: { id }, include: incluirPedido });
+      if (p.status !== 'PAGO' && p.status !== 'AGUARDANDO_PAGAMENTO') throw new BadRequestException('Este pedido já está cancelado');
+      const ingressos = p.itens.flatMap((i) => i.ingressos);
+      const usados = ingressos.filter((x) => x.status === 'UTILIZADO').length;
+      if (usados) throw new BadRequestException(`${usados} ingresso(s) deste pedido já entraram no evento; ele não pode ser cancelado`);
+
+      const pagos = p.pagamentos.filter((x) => x.status === 'PAGO');
+      const caixa = await tx.caixa.findFirst({ where: { usuarioId: u.id, status: 'ABERTO' } });
+      const dinheiro = pagos.filter((x) => x.formaPagamento.tipo === 'DINHEIRO').reduce((s, x) => s + x.valor, 0);
+      if (dinheiro > 0) {
+        if (!caixa) throw new BadRequestException(`Este pedido tem ${formatarDinheiro(dinheiro)} em dinheiro: abra o seu caixa para devolver (menu Caixa)`);
+        const { dinheiroEsperado } = await this.caixa.resumo(caixa.id, tx);
+        if (dinheiro > dinheiroEsperado) {
+          throw new BadRequestException(`Não há dinheiro suficiente no caixa para devolver ${formatarDinheiro(dinheiro)} (na gaveta: ${formatarDinheiro(dinheiroEsperado)})`);
+        }
+      }
+
+      for (const item of p.itens) {
+        await tx.area.update({ where: { id: item.areaId }, data: { quantidadeDisponivel: { increment: item.quantidade } } });
+      }
+      await tx.ingresso.updateMany({ where: { id: { in: ingressos.filter((x) => x.status === 'VALIDO').map((x) => x.id) } }, data: { status: 'CANCELADO' } });
+      if (pagos.length) await tx.pagamento.updateMany({ where: { id: { in: pagos.map((x) => x.id) } }, data: { status: 'ESTORNADO' } });
+      if (caixa) {
+        for (const pg of pagos) {
+          await tx.movimentoCaixa.create({
+            data: { caixaId: caixa.id, tipo: 'ESTORNO', formaPagamentoId: pg.formaPagamentoId, valor: pg.valor, pedidoId: p.id, usuarioId: u.id, descricao: `Cancelamento do pedido ${p.codigo}` },
+          });
+        }
+      }
+      const status = dto.origem === 'CLIENTE' ? 'CANCELADO_CLIENTE' : 'CANCELADO_EMPRESA';
+      await tx.pedido.update({ where: { id }, data: { status, canceladoEm: agora(), canceladoPorId: u.id, motivoCancelamento: dto.motivo.trim() } });
+      await this.estrutura.reabrirSeEsgotado(tx, p.eventoId);
+      await this.auditoria.registrar({
+        acao: 'CANCELAR',
+        entidade: 'Pedido',
+        entidadeId: id,
+        antes: { status: p.status },
+        depois: {
+          status,
+          motivo: dto.motivo.trim(),
+          estorno: pagos.map((x) => `${x.formaPagamento.nome} ${formatarDinheiro(x.valor)}`).join(', ') || null,
+          caixa: caixa ? `Caixa ${caixa.id}` : pagos.length ? 'sem caixa aberto (estorno pelo financeiro)' : null,
+        },
+        tx,
+      });
+    });
+    return this.pedido(id);
   }
 
   /** Marca os ingressos como impressos (a 2ª impressão em diante fica registrada como reimpressão). */
   async registrarImpressao(id: number, ingressos?: number[]) {
     const p = await this.prisma.pedido.findUnique({ where: { id }, include: incluirPedido });
     if (!p) throw new NotFoundException('Pedido não encontrado');
-    this.garantirAcessoPedido(p);
+    await this.garantirAcessoPedido(p);
     if (p.status !== 'PAGO') throw new BadRequestException('Só pedidos pagos têm ingressos para imprimir');
     const todos = p.itens.flatMap((i) => i.ingressos).filter((x) => x.status === 'VALIDO');
     const alvo = ingressos?.length ? todos.filter((x) => ingressos.includes(x.id)) : todos;
@@ -406,8 +558,13 @@ export class VendasService {
     return saida;
   }
 
-  private garantirAcessoPedido(p: { vendedorId: number | null }) {
+  private async garantirAcessoPedido(p: { vendedorId: number | null; eventoId: number }) {
     const u = contexto.atual().usuario!;
+    if (u.tipoUsuario === 'PRODUTOR') {
+      const r = await this.prisma.eventoResponsavel.findUnique({ where: { eventoId_usuarioId: { eventoId: p.eventoId, usuarioId: u.id } } });
+      if (u.permissoes.includes('vendas.ver') && r?.permissoes.includes('vendas')) return;
+      throw new NotFoundException('Pedido não encontrado');
+    }
     if (u.permissoes.includes('vendas.ver')) return;
     if (u.permissoes.includes('caixa.operar') && p.vendedorId === u.id) return;
     throw new ForbiddenException('Sem permissão para ver este pedido');

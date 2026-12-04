@@ -197,6 +197,10 @@ export const StatusPedidoRotulo: Record<StatusPedido, string> = {
   ESTORNADO: 'Estornado',
 };
 
+export const StatusPagamento = { PENDENTE: 'PENDENTE', PAGO: 'PAGO', ESTORNADO: 'ESTORNADO' } as const;
+export type StatusPagamento = (typeof StatusPagamento)[keyof typeof StatusPagamento];
+export const StatusPagamentoRotulo: Record<StatusPagamento, string> = { PENDENTE: 'Pendente', PAGO: 'Pago', ESTORNADO: 'Estornado' };
+
 export const TipoMovimentoCaixa = { VENDA: 'VENDA', SANGRIA: 'SANGRIA', SUPRIMENTO: 'SUPRIMENTO', ESTORNO: 'ESTORNO' } as const;
 export type TipoMovimentoCaixa = (typeof TipoMovimentoCaixa)[keyof typeof TipoMovimentoCaixa];
 export const TipoMovimentoCaixaRotulo: Record<TipoMovimentoCaixa, string> = {

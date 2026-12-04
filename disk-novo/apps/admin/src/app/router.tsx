@@ -14,6 +14,8 @@ import { EmConstrucao } from '../components/EmConstrucao';
 import { CaixaPage } from '../features/caixa/CaixaPage';
 import { BilheteriaPage } from '../features/bilheteria/BilheteriaPage';
 import { ImprimirPedidoPage } from '../features/vendas/ImprimirPedidoPage';
+import { VendasPage } from '../features/vendas/VendasPage';
+import { PedidoDetalhePage } from '../features/vendas/PedidoDetalhePage';
 
 const prontas: Record<string, React.ReactNode> = {
   '/': <DashboardPage />,
@@ -23,12 +25,14 @@ const prontas: Record<string, React.ReactNode> = {
   '/configuracao': <ConfiguracaoPage />,
   '/caixa': <CaixaPage />,
   '/bilheteria': <BilheteriaPage />,
+  '/vendas': <VendasPage />,
 };
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   // Fora do layout: página só com os ingressos, para a impressora.
   { path: '/imprimir/pedido/:id', element: <ImprimirPedidoPage /> },
+  { path: '/imprimir/pedidos', element: <ImprimirPedidoPage /> },
   {
     path: '/',
     element: <Layout />,
@@ -40,6 +44,14 @@ export const router = createBrowserRouter([
         element: (
           <ExigePermissao permissao="clientes.ver">
             <ClienteFormPage />
+          </ExigePermissao>
+        ),
+      },
+      {
+        path: 'vendas/:id',
+        element: (
+          <ExigePermissao permissao="vendas.ver">
+            <PedidoDetalhePage />
           </ExigePermissao>
         ),
       },

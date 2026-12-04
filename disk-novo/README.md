@@ -110,7 +110,9 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 | `PUT /api/eventos/:id/venda-rapida` | `eventos.editar` (só equipe interna) |
 | `GET /api/caixa/atual`, `POST /api/caixa/abrir\|movimento\|fechar`, `GET /api/caixa`, `GET /api/caixa/:id` | `caixa.operar` (ver caixas dos outros: `financeiro.ver`) |
 | `GET /api/bilheteria/eventos?busca=`, `GET /api/bilheteria/eventos/:id`, `POST /api/bilheteria/vender` | `caixa.operar` |
-| `GET /api/pedidos/:id`, `POST /api/pedidos/:id/impressao` | `vendas.ver` ou o próprio vendedor |
+| `GET /api/pedidos` (pesquisa), `GET /api/pedidos/vendedores` | `vendas.ver` (produtor: só eventos com a permissão "Vendas") |
+| `GET /api/pedidos/:id`, `POST /api/pedidos/:id/impressao`, `GET /api/pedidos/lote?ids=`, `POST /api/pedidos/impressao-lote` | `vendas.ver` ou o próprio vendedor |
+| `POST /api/pedidos/:id/cancelar` (`origem` CLIENTE/EMPRESA, `motivo`) | `vendas.cancelar` (só equipe interna) |
 | `GET /api/clientes/:id/pedidos` | `clientes.ver` |
 
 ## Clientes (fase 2)
@@ -182,6 +184,19 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
   **Esgotado**; voltou estoque (quantidade aumentada, área nova), volta para **Para venda** sozinho.
 - **Ingresso**: impressão térmica 80 mm, um por página, com QR assinado (`QR_HMAC_SECRET`) e código.
   A partir da segunda impressão sai "REIMPRESSÃO" e fica no log.
+
+## Pesquisa de vendas (fase 7)
+
+- **Vendas**: os filtros do Sige (código do pedido ou de um ingresso, cliente por nome ou CPF, e-mail,
+  pagamento, status do pedido e do pagamento, transação/autorização, evento, vendedor, ponto de venda,
+  entrega e período), total dos pagos e **Imprimir selecionados** (até 50 pedidos de uma vez).
+- **Detalhe do pedido** (`/vendas/:id`): evento, cliente, valores, itens, pagamentos, ingressos com
+  impressões, reimpressão e log.
+- **Cancelamento**: pedido inteiro, "pelo cliente" ou "pela empresa", com motivo. Os ingressos deixam de
+  valer, a quantidade volta para a área e o evento esgotado volta a "Para venda". Os pagamentos ficam
+  estornados e entram como ESTORNO no caixa aberto de quem cancela; devolver dinheiro exige caixa aberto com
+  saldo na gaveta. Sem caixa aberto (cartão/PIX), o estorno fica para o financeiro. Ingresso que já passou
+  pela portaria impede o cancelamento.
 
 ## Tema claro e escuro
 
