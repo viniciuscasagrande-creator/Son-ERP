@@ -105,6 +105,9 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 | `GET /api/eventos/:id/responsaveis-disponiveis?produtores=1,2` | `eventos.editar` |
 | `GET /api/eventos/:id/log-produtores` | `auditoria.ver` |
 | `GET /api/arquivos/publico/...` (imagens do site) | público |
+| `GET /api/eventos/:id/estrutura`, `GET /api/eventos/:id/precos?pontoVendaId=` | `eventos.ver` |
+| `POST /api/eventos/:id/areas`, `PATCH`/`DELETE .../areas/:areaId` (inclui `precos` e `taxas`), `PUT .../areas/ordem` | `eventos.editar` ou permissão por evento |
+| `PUT /api/eventos/:id/venda-rapida` | `eventos.editar` (só equipe interna) |
 
 ## Clientes (fase 2)
 
@@ -152,6 +155,16 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
   e o perfil "Produtor". Na aba Produtores do evento, adicione-o como responsável e marque as permissões.
   Ele só enxerga os eventos em que é responsável.
 - Em desenvolvimento os arquivos ficam em `apps/api/armazenamento/` (variável `ARMAZENAMENTO_DIR`).
+
+## Estrutura e venda rápida (fase 5a)
+
+- **Estrutura**: árvore de áreas (setor > subárea > lote). Cada área vendável tem quantidade, cor,
+  bloqueio, nominal e **preço por modalidade** (com atalho "preencher pela Inteira"). A **taxa de
+  conveniência** (valor ou %) e a **comissão** ficam por ponto de venda e valem para as áreas de baixo.
+  A **tabela de preços** mostra quanto o cliente paga em cada ponto de venda.
+- **Taxa por dentro** (marcada na modalidade): o cliente paga o preço e o produtor recebe o preço menos a taxa.
+- **Venda Rápida**: os botões (área + modalidade) da bilheteria, na ordem, com prévia do preço.
+- `pnpm test` roda os testes do cálculo de preço.
 
 ## Tema claro e escuro
 

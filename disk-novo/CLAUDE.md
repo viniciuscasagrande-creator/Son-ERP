@@ -46,7 +46,7 @@ Leia-o antes de implementar uma fase nova.
   `useTemPermissao()` esconde botões; itens do menu têm `permissao`.
 
 ## Comandos
-- `pnpm dev`, `pnpm build`, `pnpm db:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:studio`
+- `pnpm test` (testes do cálculo de preço em `packages/shared/src/testes/`), `pnpm dev`, `pnpm build`, `pnpm db:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:studio`
 
 ## Estado atual
 - Fase 0: esqueleto. Fase 1: login JWT com refresh, troca obrigatória de senha provisória,
@@ -83,5 +83,14 @@ Leia-o antes de implementar uma fase nova.
   `tipoUsuario`). Ele só vê os eventos em que é responsável (`EventosService.ver/pesquisar`), não vê
   observações internas nem documentação e não altera o evento (`exigirInterno()`). Ao criar funções da
   fase 5 em diante, confira a permissão por evento dele. Perfil sugerido no seed: "Produtor".
-- Próximo: fase 5 (Estrutura do evento: setores/lugares, lotes e preços; Venda Rápida).
+- Fase 5a: Estrutura. API em `src/estrutura/` (rotas `/api/eventos/:id/estrutura|areas|precos|venda-rapida`).
+  Árvore de até 3 níveis; só a área sem subáreas (folha) tem quantidade, preço e é vendida; a de cima soma.
+  Preço por modalidade em `AreaPreco` (centavos); taxa e comissão por ponto de venda em `AreaTaxa`
+  (VALOR em centavos ou PERCENTUAL em centésimos de %), herdada da área de cima mais próxima.
+  O cálculo fica SÓ em `calcularPreco()` (`packages/shared/src/preco.ts`, com testes): use-o no PDV,
+  no site e no borderô. Mudar a quantidade inicial aplica a diferença no disponível (nunca abaixo do vendido).
+  Produtor responsável edita áreas/preços com as permissões por evento `editar-areas`/`editar-precos`
+  (`EventosService.exigirNoEvento`); taxas e venda rápida só a equipe interna. "Para venda" agora exige
+  uma área com quantidade e preço. Log: `area #<id>.<campo>`, `area #<id>.preco <modalidade>`, `vendaRapida`.
+- Próximo: fase 5b (lugar marcado: gerar fileiras/lugares por área e mapa) e depois fase 6 (Vendas no balcão).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.

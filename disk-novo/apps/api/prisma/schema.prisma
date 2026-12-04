@@ -241,6 +241,7 @@ model PontoVenda {
   uf           String?            @db.Char(2)
   ativo        Boolean            @default(true)
   eventos      EventoPontoVenda[]
+  taxasArea    AreaTaxa[]
   criadoEm     DateTime           @default(now())
   atualizadoEm DateTime           @updatedAt
 }
@@ -373,6 +374,8 @@ model Evento {
   responsaveis         EventoResponsavel[]
   imagens              EventoImagem[]
   documentos           EventoDocumento[]
+  areas                Area[]
+  vendaRapida          EventoVendaRapida[]
 
   @@index([dataShow])
   @@index([status])
@@ -382,19 +385,21 @@ model Evento {
 
 /// Modalidade do evento: copiada do catálogo na criação e ajustável por evento.
 model EventoModalidade {
-  id                 Int               @id @default(autoincrement())
+  id                 Int                 @id @default(autoincrement())
   eventoId           Int
-  evento             Evento            @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  evento             Evento              @relation(fields: [eventoId], references: [id], onDelete: Cascade)
   modalidadeModeloId Int?
-  modelo             ModalidadeModelo? @relation(fields: [modalidadeModeloId], references: [id])
+  modelo             ModalidadeModelo?   @relation(fields: [modalidadeModeloId], references: [id])
   nome               String
   tipo               TipoModalidade
   percentualPreco    Int
   percentualMaximo   Int?
   /// A taxa de conveniência já está inclusa no preço.
-  taxaPorDentro      Boolean           @default(false)
-  habilitada         Boolean           @default(true)
-  ordem              Int               @default(0)
+  taxaPorDentro      Boolean             @default(false)
+  habilitada         Boolean             @default(true)
+  ordem              Int                 @default(0)
+  precos             AreaPreco[]
+  vendaRapida        EventoVendaRapida[]
 
   @@unique([eventoId, nome])
 }
@@ -509,4 +514,78 @@ model EventoDocumento {
   enviadoPor   String?
   criadoEm     DateTime        @default(now())
   atualizadoEm DateTime        @updatedAt
+}
+
+// ---------- Fase 5: estrutura do evento ----------
+
+enum TipoTaxa {
+  VALOR // centavos
+  PERCENTUAL // centésimos de % (1000 = 10,00%)
+}
+
+/// Árvore de áreas: setor > subárea/lote. Só as áreas sem subáreas são vendidas e têm quantidade e preço.
+model Area {
+  id                   Int                 @id @default(autoincrement())
+  codigoLegado         Int?                @unique
+  eventoId             Int
+  evento               Evento              @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  paiId                Int?
+  pai                  Area?               @relation("AreaArvore", fields: [paiId], references: [id], onDelete: NoAction)
+  filhas               Area[]              @relation("AreaArvore")
+  nome                 String
+  descricao            String?
+  cor                  String? // #rrggbb, usada no mapa e nos botões
+  ordem                Int                 @default(0)
+  quantidadeInicial    Int                 @default(0)
+  quantidadeDisponivel Int                 @default(0)
+  bloqueada            Boolean             @default(false)
+  /// Ingresso nominal: exige o nome de quem vai usar.
+  nominal              Boolean             @default(false)
+  precos               AreaPreco[]
+  taxas                AreaTaxa[]
+  vendaRapida          EventoVendaRapida[]
+  criadoEm             DateTime            @default(now())
+  atualizadoEm         DateTime            @updatedAt
+
+  @@index([eventoId])
+}
+
+/// Preço do ingresso (centavos) da área para cada modalidade. Sem preço = modalidade não vendida na área.
+model AreaPreco {
+  id                 Int              @id @default(autoincrement())
+  areaId             Int
+  area               Area             @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  eventoModalidadeId Int
+  modalidade         EventoModalidade @relation(fields: [eventoModalidadeId], references: [id], onDelete: Cascade)
+  valor              Int
+
+  @@unique([areaId, eventoModalidadeId])
+}
+
+/// Taxa de conveniência e comissão por ponto de venda. Vale para a área e as subáreas sem taxa própria.
+model AreaTaxa {
+  id           Int        @id @default(autoincrement())
+  areaId       Int
+  area         Area       @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  pontoVendaId Int
+  pontoVenda   PontoVenda @relation(fields: [pontoVendaId], references: [id])
+  tipo         TipoTaxa
+  valor        Int
+  comissao     Int        @default(0) // centésimos de % sobre o valor do ingresso
+
+  @@unique([areaId, pontoVendaId])
+}
+
+/// Botões de venda rápida da bilheteria (área + modalidade), na ordem.
+model EventoVendaRapida {
+  id                 Int              @id @default(autoincrement())
+  eventoId           Int
+  evento             Evento           @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  areaId             Int
+  area               Area             @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  eventoModalidadeId Int
+  modalidade         EventoModalidade @relation(fields: [eventoModalidadeId], references: [id], onDelete: Cascade)
+  ordem              Int
+
+  @@unique([eventoId, areaId, eventoModalidadeId])
 }

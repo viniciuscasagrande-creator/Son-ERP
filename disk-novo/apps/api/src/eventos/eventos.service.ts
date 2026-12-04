@@ -158,8 +158,25 @@ export class EventosService {
   /** Por enquanto só a equipe interna altera eventos; o produtor age pelas permissões por evento. */
   exigirInterno() {
     if (contexto.atual().usuario?.tipoUsuario === 'PRODUTOR') {
-      throw new ForbiddenException('Acesso de produtor não pode alterar o cadastro do evento');
+      throw new ForbiddenException('Esta alteração é feita só pela equipe da Disk');
     }
+  }
+
+  /**
+   * Ações que o produtor pode fazer se tiver a permissão por evento (ex.: editar preços).
+   * Equipe interna precisa de `eventos.editar`; produtor precisa ser responsável com a permissão.
+   */
+  async exigirNoEvento(eventoId: number, permissao: PermissaoEvento) {
+    const u = contexto.atual().usuario;
+    if (u?.tipoUsuario === 'PRODUTOR') {
+      const r = await this.prisma.eventoResponsavel.findUnique({ where: { eventoId_usuarioId: { eventoId, usuarioId: u.id } } });
+      if (!r) throw new NotFoundException('Evento não encontrado');
+      if (!r.permissoes.includes(permissao)) {
+        throw new ForbiddenException(`Sem permissão neste evento: ${PermissoesEventoInfo[permissao].descricao}`);
+      }
+      return;
+    }
+    if (!u?.permissoes.includes('eventos.editar')) throw new ForbiddenException('Sem permissão: eventos.editar');
   }
 
   /** Grava no log a diferença entre o retrato de antes e o atual (para imagens, documentos...). */
@@ -270,7 +287,7 @@ export class EventosService {
         await tx.evento.update({ where: { id }, data: dados });
         await this.salvarListas(tx, id, dto, antes);
         const depois = await this.buscar(id, tx);
-        this.validarParaVenda(depois);
+        await this.validarParaVenda(depois, tx);
         await this.auditoria.registrar({
           acao: dto.status && dto.status !== antes.status ? `STATUS_${dto.status}` : 'ALTERAR',
           entidade: 'Evento',
@@ -425,9 +442,14 @@ export class EventosService {
   }
 
   /** Evento à venda precisa ter o mínimo para vender. Vale também ao editar um evento que já está à venda. */
-  private validarParaVenda(e: EventoDetalhe) {
+  private async validarParaVenda(e: EventoDetalhe, tx: Prisma.TransactionClient) {
     if (e.status !== 'PARA_VENDA') return;
     const faltas: string[] = [];
+    // Área vendável: sem subáreas, com quantidade e pelo menos um preço.
+    const vendavel = await tx.area.count({
+      where: { eventoId: e.id, filhas: { none: {} }, quantidadeInicial: { gt: 0 }, precos: { some: {} } },
+    });
+    if (!vendavel) faltas.push('uma área com quantidade e preço (aba Estrutura)');
     if (!e.inicioVenda) faltas.push('início das vendas');
     if (!e.modalidades.some((m) => m.habilitada)) faltas.push('uma modalidade habilitada');
     if (!e.pontosVenda.length) faltas.push('um ponto de venda');

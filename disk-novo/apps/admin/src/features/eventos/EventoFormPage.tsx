@@ -14,6 +14,8 @@ import { LogEventoAba } from './abas/LogEventoAba';
 import { ImagensAba } from './abas/ImagensAba';
 import { DocumentacaoAba } from './abas/DocumentacaoAba';
 import { LogProdutoresAba } from './abas/LogProdutoresAba';
+import { EstruturaAba } from './abas/EstruturaAba';
+import { VendaRapidaAba } from './abas/VendaRapidaAba';
 import type { Evento } from './tipos';
 
 // Abas na mesma ordem do Sige. As que dependem de fases seguintes aparecem marcadas.
@@ -26,8 +28,8 @@ const abas = [
   { id: 'classificacao', titulo: 'Classificação' },
   { id: 'produtores', titulo: 'Produtores' },
   { id: 'documentacao', titulo: 'Documentação', interno: true },
-  { id: 'estrutura', titulo: 'Estrutura', fase: '5' },
-  { id: 'venda-rapida', titulo: 'Venda Rápida', fase: '5' },
+  { id: 'estrutura', titulo: 'Estrutura' },
+  { id: 'venda-rapida', titulo: 'Venda Rápida', interno: true },
   { id: 'agendamentos', titulo: 'Agendamentos', fase: '12' },
   { id: 'log', titulo: 'Log', interno: true, permissao: 'auditoria.ver' },
   { id: 'log-produtores', titulo: 'Log Produtores', interno: true, permissao: 'auditoria.ver' },
@@ -98,6 +100,8 @@ export function EventoFormPage() {
                 {atual.id === 'produtores' && <ProdutoresAba evento={e} podeEditar={podeEditar} />}
                 {atual.id === 'imagens' && <ImagensAba evento={e} podeEditar={podeEditar} />}
                 {atual.id === 'documentacao' && <DocumentacaoAba evento={e} podeEditar={podeEditar} />}
+                {atual.id === 'estrutura' && <EstruturaAba evento={e} podeEditar={podeEditar} />}
+                {atual.id === 'venda-rapida' && <VendaRapidaAba evento={e} podeEditar={podeEditar} />}
                 {atual.id === 'log' && <LogEventoAba evento={e} podeEditar={podeEditar} />}
                 {atual.id === 'log-produtores' && <LogProdutoresAba evento={e} podeEditar={podeEditar} />}
               </div>
