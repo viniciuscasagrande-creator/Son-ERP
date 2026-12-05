@@ -165,4 +165,13 @@ Leia-o antes de implementar uma fase nova.
   `/imprimir/bordero/:id` (A4, `.papel-bordero` preto no branco; usa `@page bordero` nomeada para não mudar o
   `@page` de 80 mm do ingresso). Fórmula e layout são o padrão inicial, a ajustar com o borderô do Sige.
 - Próximo: fase 11 (relatórios).
-- Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.
+- Hospedagem: **Vercel** (passo a passo em `docs/HOSPEDAGEM.md`). Projeto 1 = `disk-novo/` (painel estático +
+  API na função `api/index.js`, que carrega `apps/api/dist/serverless.js`; `vercel.json` na raiz). Projeto 2 =
+  `apps/site` (`apps/site/vercel.json`, `API_URL` = domínio do projeto 1). `scripts/pos-instalacao.js` (postinstall da
+  raiz) compila o shared e, com `PREPARAR_API=1`, a API; `scripts/migrar.js` aplica as migrations no build pela
+  conexão direta. A configuração da API fica em `src/configurar.ts` (`criarApp()`), usada por `main.ts` e
+  `serverless.ts`: mudanças de bootstrap vão lá. Com `VERCEL=1`: sem `setInterval` (expiração por
+  `/api/loja/tarefas/expirar` com `CRON_SECRET` e `CheckoutService.expirarSeHora()` no checkout/pedido/evento),
+  `trust proxy`, e-mail sem SMTP só loga. Arquivos: `ARMAZENAMENTO=s3` (R2/S3/MinIO, bucket privado) ou `local`.
+  Gateway simulado em produção só com `PAGAMENTO_SIMULADO_LIBERADO=1` (ambiente de testes).
+  Teste local da função: servir `api/index.js` num `http.createServer` com `VERCEL=1`.

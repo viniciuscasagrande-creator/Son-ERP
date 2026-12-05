@@ -14,6 +14,7 @@ export interface Email {
 /**
  * Envio de e-mail. Com `SMTP_URL` (ex.: smtps://usuario:senha@smtp.servidor.com:465) envia de verdade;
  * sem ela (desenvolvimento) grava cada mensagem como .eml em `<ARMAZENAMENTO_DIR>/emails/`.
+ * Na Vercel (disco só de leitura), sem SMTP o e-mail não sai: fica só um aviso no log.
  */
 @Injectable()
 export class EmailService {
@@ -21,15 +22,21 @@ export class EmailService {
   private readonly transporte: Transporter;
   private readonly remetente: string;
   private readonly pastaDev: string | null;
+  private readonly semEnvio: boolean;
 
   constructor(config: ConfigService) {
     const smtp = config.get<string>('SMTP_URL');
     this.remetente = config.get('EMAIL_REMETENTE', 'Disk Ingressos <nao-responda@diskingressos.com.br>');
     this.transporte = smtp ? createTransport(smtp) : createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
-    this.pastaDev = smtp ? null : join(resolve(config.get('ARMAZENAMENTO_DIR', 'armazenamento')), 'emails');
+    this.semEnvio = !smtp && !!process.env.VERCEL;
+    this.pastaDev = smtp || this.semEnvio ? null : join(resolve(config.get('ARMAZENAMENTO_DIR', 'armazenamento')), 'emails');
   }
 
   async enviar(e: Email) {
+    if (this.semEnvio) {
+      this.log.warn(`SMTP_URL não configurado: e-mail "${e.assunto}" não enviado`);
+      return;
+    }
     const info = await this.transporte.sendMail({
       from: this.remetente,
       to: e.para,

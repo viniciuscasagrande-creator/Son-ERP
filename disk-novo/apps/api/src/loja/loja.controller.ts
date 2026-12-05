@@ -2,11 +2,13 @@ import {
   BadRequestException, Body, Controller, ForbiddenException, Get, Headers, HttpCode, NotFoundException, Param, Post, Query, Req, Res, UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { timingSafeEqual } from 'node:crypto';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Publico } from '../common/decorators';
 import { Gateway } from '../pagamentos/gateway';
 import { GatewaySimulado } from '../pagamentos/simulado.gateway';
+import { simuladorLiberado } from '../pagamentos/simulador-liberado';
 import { CheckoutService } from './checkout.service';
 import { ClienteAuthService } from './cliente-auth.service';
 import { ClienteAtual, ClienteGuard, type ClienteReq } from './cliente.guard';
@@ -31,8 +33,23 @@ export class LojaController {
   }
 
   @Get('eventos/:slug')
-  evento(@Param('slug') slug: string) {
+  async evento(@Param('slug') slug: string) {
+    // Sem relógio na Vercel: libera reservas vencidas antes de mostrar o disponível.
+    await this.checkoutService.expirarSeHora();
     return this.vitrine.evento(slug);
+  }
+
+  /**
+   * Cron da Vercel (vercel.json) ou de um serviço externo: devolve ao estoque as reservas vencidas.
+   * Exige `Authorization: Bearer <CRON_SECRET>` (a Vercel manda esse cabeçalho sozinha quando CRON_SECRET existe).
+   */
+  @Get('tarefas/expirar')
+  async tarefaExpirar(@Headers('authorization') auth?: string) {
+    const segredo = this.config.get<string>('CRON_SECRET');
+    const esperado = Buffer.from(`Bearer ${segredo ?? ''}`);
+    const recebido = Buffer.from(auth ?? '');
+    if (!segredo || recebido.length !== esperado.length || !timingSafeEqual(recebido, esperado)) throw new ForbiddenException();
+    return { expirados: await this.checkoutService.expirarVencidas() };
   }
 
   @Post('conta')
@@ -92,7 +109,7 @@ export class LojaController {
   @Post('simulador/:codigoTransacao')
   @HttpCode(200)
   async simular(@Param('codigoTransacao') codigo: string, @Body() dto: AvisoSimuladoDto) {
-    if (!(this.gateway instanceof GatewaySimulado) || this.config.get('NODE_ENV') === 'production') throw new NotFoundException();
+    if (!(this.gateway instanceof GatewaySimulado) || !simuladorLiberado(this.config)) throw new NotFoundException();
     await this.checkoutService.aviso(codigo, dto.status);
     return { ok: true };
   }
@@ -101,7 +118,7 @@ export class LojaController {
   @Post('simulador-expirar')
   @HttpCode(200)
   async expirar() {
-    if (!(this.gateway instanceof GatewaySimulado) || this.config.get('NODE_ENV') === 'production') throw new ForbiddenException();
+    if (!(this.gateway instanceof GatewaySimulado) || !simuladorLiberado(this.config)) throw new ForbiddenException();
     return { expirados: await this.checkoutService.expirarVencidas() };
   }
 }

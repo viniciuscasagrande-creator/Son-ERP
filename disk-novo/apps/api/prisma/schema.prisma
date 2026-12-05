@@ -2,7 +2,9 @@
 // As próximas entidades (eventos, estrutura, vendas...) estão no PLANO-NOVO-SISTEMA.md, seção 4.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  /// rhel-openssl-3.0.x = funções da Vercel (Node 22, Amazon Linux 2023).
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

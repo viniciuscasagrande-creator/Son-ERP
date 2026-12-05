@@ -253,6 +253,11 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
   com **Ver despesas**; ele não lança nada.
 - A fórmula é um padrão inicial: será ajustada quando chegar o modelo impresso do borderô do Sige.
 
+## Hospedagem (Vercel)
+
+Tudo pronto para a Vercel: dois projetos do mesmo repositório (painel com a API e site da loja), banco Neon e
+arquivos no Cloudflare R2. Passo a passo e lista de variáveis em [`docs/HOSPEDAGEM.md`](docs/HOSPEDAGEM.md).
+
 ## Tema claro e escuro
 
 Cada usuário escolhe no topo da tela: **Claro**, **Escuro** ou **Sistema** (segue o computador ou

@@ -42,6 +42,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
   private readonly siteUrl: string;
   private relogio?: NodeJS.Timeout;
   private expirando = false;
+  private ultimaExpiracao = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -59,6 +60,9 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
+    // Na Vercel (sem servidor sempre ligado) não há relógio: a expiração roda pelo cron
+    // (/api/loja/tarefas/expirar) e antes de cada checkout ou consulta de pedido (expirarSeHora).
+    if (process.env.VERCEL) return;
     // A cada minuto devolve ao estoque as reservas vencidas.
     this.relogio = setInterval(() => void this.expirarVencidas().catch((e) => this.log.error(e)), 60_000);
     this.relogio.unref();
@@ -70,6 +74,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
 
   async checkout(cliente: ClienteReq, dto: CheckoutDto) {
     if (cliente.status === 'BLOQUEADO') throw new BadRequestException('Sua conta está bloqueada para compras. Fale com o SAC');
+    await this.expirarSeHora();
     const site = await this.vitrine.pontoSite();
     let pedidoId = 0;
     for (let tentativa = 1; ; tentativa++) {
@@ -265,6 +270,13 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Reservas vencidas voltam para o estoque (rodado a cada minuto; público para os testes). */
+  /** No máximo uma vez a cada 30 s por instância: barato o bastante para chamar em toda compra. */
+  async expirarSeHora() {
+    if (Date.now() - this.ultimaExpiracao < 30_000) return;
+    this.ultimaExpiracao = Date.now();
+    await this.expirarVencidas().catch((e) => this.log.error(e));
+  }
+
   async expirarVencidas() {
     if (this.expirando) return 0;
     this.expirando = true;
@@ -292,6 +304,7 @@ export class CheckoutService implements OnModuleInit, OnModuleDestroy {
   }
 
   async meuPedido(clienteId: number, codigo: string) {
+    await this.expirarSeHora();
     const p = await this.prisma.pedido.findFirst({ where: { codigo: codigo.toUpperCase(), clienteId }, include: incluirPedidoSite });
     if (!p) throw new NotFoundException('Pedido não encontrado');
     return this.paraCliente(p);

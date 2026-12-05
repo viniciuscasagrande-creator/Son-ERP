@@ -13,6 +13,10 @@
     "db:migrate": "pnpm --filter @disk/api prisma:migrate",
     "db:seed": "pnpm --filter @disk/api prisma:seed",
     "db:studio": "pnpm --filter @disk/api prisma:studio",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "postinstall": "node scripts/pos-instalacao.js"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
