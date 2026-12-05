@@ -233,6 +233,26 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 - Perfil **Portaria**: só a tela de validação. Produtores validam e emitem cortesias/tickets de promotor nos
   eventos em que têm a permissão correspondente.
 
+## Financeiro: borderô, despesas e repasse (fase 10)
+
+- **Menu Financeiro**: cada evento com o líquido dos ingressos, o repasse ao produtor, quanto já foi pago e o saldo.
+  No cadastro do evento, o botão **Borderô e despesas** abre a mesma tela.
+- **Borderô**: vendas por área e modalidade, por forma de pagamento e por ponto de venda; cortesias, tickets de
+  promotor (acertados e em aberto), vendas canceladas e lotação. O demonstrativo é:
+  ingressos − descontos = líquido; repasse = líquido − comissão − ISS − custo dos pagamentos − despesas.
+  A taxa de conveniência fica com a Disk e não entra no repasse. **Imprimir borderô** gera um A4 para assinar.
+- **Configurar borderô**: ISS e custo do crédito, débito e PIX (o custo incide só sobre a parte do produtor).
+- **Despesas**: aluguel, ECAD, segurança... (categoria livre, com sugestões). Saem do repasse. Excluir só esconde (o registro fica, com quem excluiu).
+- **Fechar borderô**: congela os números e trava despesas e configuração. Não fecha com lote de promotor sem acerto
+  nem com pedido do site esperando pagamento. Se algo mudar depois (um cancelamento, por exemplo), a tela avisa;
+  **Reabrir** pede um motivo e o fechamento antigo fica no histórico.
+- **Repasses**: registre cada pagamento ao produtor (PIX, TED, dinheiro), com comprovante. Antes do fechamento conta
+  como adiantamento; depois, não passa do saldo. Repasse lançado errado é cancelado com motivo, nunca apagado.
+- Permissões: `financeiro.ver` (ver) e `financeiro.editar` (lançar, configurar, fechar, repassar), que o perfil
+  Financeiro tem. O produtor vê o borderô do evento com a permissão **Borderô** do evento, e a lista de despesas só
+  com **Ver despesas**; ele não lança nada.
+- A fórmula é um padrão inicial: será ajustada quando chegar o modelo impresso do borderô do Sige.
+
 ## Tema claro e escuro
 
 Cada usuário escolhe no topo da tela: **Claro**, **Escuro** ou **Sistema** (segue o computador ou

@@ -18,6 +18,9 @@ import { VendasPage } from '../features/vendas/VendasPage';
 import { PedidoDetalhePage } from '../features/vendas/PedidoDetalhePage';
 import { TicketPage } from '../features/ticket/TicketPage';
 import { PortariaPage } from '../features/portaria/PortariaPage';
+import { FinanceiroPage } from '../features/financeiro/FinanceiroPage';
+import { FinanceiroEventoPage } from '../features/financeiro/FinanceiroEventoPage';
+import { ImprimirBorderoPage } from '../features/financeiro/ImprimirBorderoPage';
 
 const prontas: Record<string, React.ReactNode> = {
   '/': <DashboardPage />,
@@ -29,6 +32,7 @@ const prontas: Record<string, React.ReactNode> = {
   '/bilheteria': <BilheteriaPage />,
   '/vendas': <VendasPage />,
   '/ticket': <TicketPage />,
+  '/financeiro': <FinanceiroPage />,
 };
 
 export const router = createBrowserRouter([
@@ -36,6 +40,7 @@ export const router = createBrowserRouter([
   // Fora do layout: página só com os ingressos, para a impressora.
   { path: '/imprimir/pedido/:id', element: <ImprimirPedidoPage /> },
   { path: '/imprimir/pedidos', element: <ImprimirPedidoPage /> },
+  { path: '/imprimir/bordero/:id', element: <ImprimirBorderoPage /> },
   // Portaria em tela cheia (sem menu lateral), pensada para celular.
   { path: '/portaria', element: <PortariaPage /> },
   {
@@ -73,6 +78,14 @@ export const router = createBrowserRouter([
         element: (
           <ExigePermissao permissao={['ticket.cortesia', 'ticket.promotor', 'vendas.ver']}>
             <PedidoDetalhePage />
+          </ExigePermissao>
+        ),
+      },
+      {
+        path: 'financeiro/eventos/:id',
+        element: (
+          <ExigePermissao permissao="financeiro.ver">
+            <FinanceiroEventoPage />
           </ExigePermissao>
         ),
       },

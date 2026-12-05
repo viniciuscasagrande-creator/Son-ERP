@@ -242,3 +242,21 @@ export const ResultadoLeituraRotulo: Record<ResultadoLeitura, string> = {
   NAO_PAGO: 'Pedido não pago',
   INVALIDO: 'Ingresso inválido',
 };
+
+/** Como o repasse foi pago ao produtor. */
+export const FormaRepasse = { PIX: 'PIX', TED: 'TED', DINHEIRO: 'DINHEIRO', OUTRO: 'OUTRO' } as const;
+export type FormaRepasse = (typeof FormaRepasse)[keyof typeof FormaRepasse];
+export const FormaRepasseRotulo: Record<FormaRepasse, string> = { PIX: 'PIX', TED: 'TED / transferência', DINHEIRO: 'Dinheiro', OUTRO: 'Outro' };
+
+/** Sugestões de categoria de despesa (o campo aceita qualquer texto). */
+export const CategoriasDespesa = [
+  'Aluguel do local',
+  'ECAD',
+  'Segurança',
+  'Limpeza',
+  'Bilheteria e portaria',
+  'Divulgação',
+  'Som e luz',
+  'Impressão de ingressos',
+  'Outros',
+] as const;

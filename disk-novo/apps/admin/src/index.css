@@ -174,3 +174,33 @@
   @page { size: 80mm auto; margin: 0; }
   .papel-ingresso .nao-imprimir { display: none; }
 }
+
+/*
+ * Borderô impresso (A4). Mesma exceção do ingresso: papel sempre preto no branco, em qualquer tema.
+ */
+.papel-bordero {
+  background: #fff;
+  color: #000;
+  min-height: 100vh;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 10pt;
+}
+.papel-bordero .nao-imprimir { display: flex; gap: 8px; padding: 8px; border-bottom: 1px dashed #999; }
+.papel-bordero .nao-imprimir button { border: 1px solid #000; border-radius: 4px; padding: 4px 10px; font-size: 13px; }
+.papel-bordero .folha { max-width: 190mm; margin: 0 auto; padding: 8mm 0; }
+.papel-bordero h1 { font-size: 15pt; font-weight: 700; }
+.papel-bordero h2 { font-size: 11pt; font-weight: 700; margin: 5mm 0 1.5mm; border-bottom: 1px solid #000; }
+.papel-bordero table { width: 100%; border-collapse: collapse; }
+.papel-bordero th, .papel-bordero td { padding: 1mm 1.5mm; text-align: left; border-bottom: 1px solid #ddd; }
+.papel-bordero th { font-weight: 700; }
+.papel-bordero .num { text-align: right; white-space: nowrap; }
+.papel-bordero .forte td { font-weight: 700; border-top: 1px solid #000; }
+.papel-bordero .pequeno { font-size: 8.5pt; color: #333; }
+.papel-bordero .assinaturas { display: grid; grid-template-columns: 1fr 1fr; gap: 15mm; margin-top: 18mm; text-align: center; }
+.papel-bordero .assinaturas div { border-top: 1px solid #000; padding-top: 1.5mm; }
+@media print {
+  .papel-bordero .nao-imprimir { display: none; }
+  .papel-bordero .folha { padding: 0; page: bordero; }
+}
+/* Página nomeada: não mexe no @page do ingresso térmico (80 mm). */
+@page bordero { size: A4; margin: 12mm; }

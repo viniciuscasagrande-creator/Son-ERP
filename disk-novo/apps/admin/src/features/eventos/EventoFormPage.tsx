@@ -62,6 +62,11 @@ export function EventoFormPage() {
           <div className="mt-2 flex flex-wrap items-baseline gap-3">
             <h1 className="text-2xl font-semibold">{e.nome}</h1>
             <StatusEventoSelo status={e.status} />
+            {tem('financeiro.ver') && (
+              <Link to={`/financeiro/eventos/${e.id}`} className="ml-auto rounded border bg-superficie px-3 py-1.5 text-sm hover:bg-realce">
+                Borderô e despesas
+              </Link>
+            )}
           </div>
           <p className="mt-1 text-sm text-suave">
             Código {e.codigoLegado ?? e.id} · {dataCurta(e.dataShow)}{' '}

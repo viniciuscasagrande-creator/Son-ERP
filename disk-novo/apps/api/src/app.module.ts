@@ -18,6 +18,7 @@ import { PagamentosModule } from './pagamentos/pagamentos.module';
 import { EmailModule } from './email/email.module';
 import { LojaModule } from './loja/loja.module';
 import { IngressosModule } from './ingressos/ingressos.module';
+import { FinanceiroModule } from './financeiro/financeiro.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { IngressosModule } from './ingressos/ingressos.module';
     EmailModule,
     LojaModule,
     IngressosModule,
+    FinanceiroModule,
     // Próximos módulos (um por menu do Sige): ingressos, financeiro, relatorios...
   ],
 })

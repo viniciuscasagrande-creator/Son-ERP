@@ -20,34 +20,40 @@ enum TemaUsuario {
 }
 
 model Usuario {
-  id               Int                 @id @default(autoincrement())
+  id               Int                    @id @default(autoincrement())
   nome             String
-  login            String              @unique
-  email            String?             @unique
+  login            String                 @unique
+  email            String?                @unique
   senhaHash        String
-  ativo            Boolean             @default(true)
+  ativo            Boolean                @default(true)
   // true = precisa trocar a senha no próximo login (usuário novo ou senha redefinida).
-  trocarSenha      Boolean             @default(true)
+  trocarSenha      Boolean                @default(true)
   // Muda a cada troca de senha ou inativação; invalida refresh tokens antigos.
-  versaoToken      Int                 @default(0)
+  versaoToken      Int                    @default(0)
   ultimoAcesso     DateTime?
-  tema             TemaUsuario         @default(SISTEMA)
+  tema             TemaUsuario            @default(SISTEMA)
   // PRODUTOR = acesso do produtor: só vê os eventos em que é responsável (regra 9).
-  tipo             TipoUsuario         @default(INTERNO)
+  tipo             TipoUsuario            @default(INTERNO)
   produtorId       Int?
-  produtor         Produtor?           @relation(fields: [produtorId], references: [id])
+  produtor         Produtor?              @relation(fields: [produtorId], references: [id])
   responsavelEm    EventoResponsavel[]
   perfilId         Int
-  perfil           Perfil              @relation(fields: [perfilId], references: [id])
+  perfil           Perfil                 @relation(fields: [perfilId], references: [id])
   comentarios      ClienteComentario[]
-  criadoEm         DateTime            @default(now())
-  atualizadoEm     DateTime            @updatedAt
+  criadoEm         DateTime               @default(now())
+  atualizadoEm     DateTime               @updatedAt
   caixas           Caixa[]
-  vendas           Pedido[]            @relation("PedidoVendedor")
-  cancelamentos    Pedido[]            @relation("PedidoCancelador")
+  vendas           Pedido[]               @relation("PedidoVendedor")
+  cancelamentos    Pedido[]               @relation("PedidoCancelador")
   movimentosCaixa  MovimentoCaixa[]
-  validacoes       Ingresso[]          @relation("IngressoValidador")
+  validacoes       Ingresso[]             @relation("IngressoValidador")
   leiturasPortaria LeituraPortaria[]
+  despesas         Despesa[]              @relation("DespesaCriador")
+  despesasExcl     Despesa[]              @relation("DespesaExcluidor")
+  fechamentos      FechamentoFinanceiro[] @relation("FechamentoAutor")
+  reaberturas      FechamentoFinanceiro[] @relation("FechamentoReabertura")
+  repasses         Repasse[]              @relation("RepasseAutor")
+  repassesCancel   Repasse[]              @relation("RepasseCancelador")
 }
 
 model Perfil {
@@ -234,6 +240,7 @@ model Produtor {
   observacoes  String?
   ativo        Boolean             @default(true)
   eventos      EventoProdutor[]
+  repasses     Repasse[]
   criadoEm     DateTime            @default(now())
   atualizadoEm DateTime            @updatedAt
 
@@ -396,6 +403,10 @@ model Evento {
   pedidos              Pedido[]
   ingressos            Ingresso[]
   leiturasPortaria     LeituraPortaria[]
+  borderoConfig        BorderoConfig?
+  despesas             Despesa[]
+  fechamentos          FechamentoFinanceiro[]
+  repasses             Repasse[]
 
   @@index([dataShow])
   @@index([status])
@@ -838,4 +849,102 @@ enum ResultadoLeitura {
   OUTRO_EVENTO
   NAO_PAGO
   INVALIDO
+}
+
+// ---------- Fase 10: financeiro ----------
+
+enum StatusFechamento {
+  ATIVO
+  REABERTO
+}
+
+enum FormaRepasse {
+  PIX
+  TED
+  DINHEIRO
+  OUTRO
+}
+
+/// Configuração do borderô do evento (botão "Configurar Borderô" do Sige). Percentuais em centésimos de % (500 = 5,00%).
+model BorderoConfig {
+  eventoId      Int      @id
+  evento        Evento   @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  /// Imposto retido sobre o valor dos ingressos (ex.: ISS).
+  issPercentual Int      @default(0)
+  /// Custo da operadora repassado ao produtor, por tipo de pagamento.
+  taxaCredito   Int      @default(0)
+  taxaDebito    Int      @default(0)
+  taxaPix       Int      @default(0)
+  observacoes   String?
+  atualizadoEm  DateTime @updatedAt
+}
+
+/// Despesa do evento descontada do repasse ao produtor.
+model Despesa {
+  id            Int       @id @default(autoincrement())
+  eventoId      Int
+  evento        Evento    @relation(fields: [eventoId], references: [id])
+  descricao     String
+  categoria     String
+  valor         Int // centavos
+  data          DateTime  @db.Date
+  observacao    String?
+  criadoPorId   Int
+  criadoPor     Usuario   @relation("DespesaCriador", fields: [criadoPorId], references: [id])
+  criadoEm      DateTime  @default(now())
+  atualizadoEm  DateTime  @updatedAt
+  /// Excluída antes do fechamento: some do borderô, mas o registro fica.
+  excluidaEm    DateTime?
+  excluidaPorId Int?
+  excluidaPor   Usuario?  @relation("DespesaExcluidor", fields: [excluidaPorId], references: [id])
+
+  @@index([eventoId])
+}
+
+/// Fechamento financeiro: congela o borderô (dados) e trava despesas. Só um ATIVO por evento; reabrir guarda o histórico.
+model FechamentoFinanceiro {
+  id               Int              @id @default(autoincrement())
+  eventoId         Int
+  evento           Evento           @relation(fields: [eventoId], references: [id])
+  status           StatusFechamento @default(ATIVO)
+  /// Borderô completo no momento do fechamento.
+  dados            Json
+  liquidoIngressos Int
+  comissao         Int
+  impostos         Int
+  custosPagamento  Int
+  despesas         Int
+  repasse          Int
+  fechadoPorId     Int
+  fechadoPor       Usuario          @relation("FechamentoAutor", fields: [fechadoPorId], references: [id])
+  fechadoEm        DateTime         @default(now())
+  reabertoPorId    Int?
+  reabertoPor      Usuario?         @relation("FechamentoReabertura", fields: [reabertoPorId], references: [id])
+  reabertoEm       DateTime?
+  motivoReabertura String?
+
+  @@index([eventoId, status])
+}
+
+/// Pagamento feito ao produtor (adiantamento antes do fechamento ou acerto depois).
+model Repasse {
+  id                 Int          @id @default(autoincrement())
+  eventoId           Int
+  evento             Evento       @relation(fields: [eventoId], references: [id])
+  produtorId         Int
+  produtor           Produtor     @relation(fields: [produtorId], references: [id])
+  valor              Int
+  forma              FormaRepasse
+  pagoEm             DateTime     @db.Date
+  comprovante        String?
+  observacao         String?
+  registradoPorId    Int
+  registradoPor      Usuario      @relation("RepasseAutor", fields: [registradoPorId], references: [id])
+  criadoEm           DateTime     @default(now())
+  canceladoEm        DateTime?
+  canceladoPorId     Int?
+  canceladoPor       Usuario?     @relation("RepasseCancelador", fields: [canceladoPorId], references: [id])
+  motivoCancelamento String?
+
+  @@index([eventoId])
 }

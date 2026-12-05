@@ -46,7 +46,7 @@ Leia-o antes de implementar uma fase nova.
   `useTemPermissao()` esconde botões; itens do menu têm `permissao`.
 
 ## Comandos
-- `pnpm test` (testes do cálculo de preço em `packages/shared/src/testes/`), `pnpm dev`, `pnpm build`, `pnpm db:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:studio`
+- `pnpm test` (testes do cálculo de preço e do borderô em `packages/shared/src/testes/`), `pnpm dev`, `pnpm build`, `pnpm db:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:studio`
 - Migration sem terminal interativo (`prisma migrate dev` não roda): crie o banco `disk_shadow`, gere com
   `npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma
   --shadow-database-url <url do disk_shadow> --script > prisma/migrations/<AAAAMMDDhhmmss>_<nome>/migration.sql`,
@@ -151,5 +151,18 @@ Leia-o antes de implementar uma fase nova.
   leituras em `/sincronizar`, aplicadas pela hora do aparelho (a mais antiga vale). Desfazer entrada: só equipe
   interna, fica no log. No painel, `/portaria` abre em tela cheia (fora do `Layout`, item de menu com
   `telaCheia`), com leitor USB (campo sempre em foco), câmera (`jsqr`) e bipe.
-- Próximo: fase 10 (financeiro: borderô, despesas, repasses).
+- Fase 10: Financeiro em `src/financeiro/` (`/api/financeiro/...`). A fórmula do borderô fica SÓ em
+  `calcularBordero()` (`packages/shared/src/bordero.ts`, com testes): ingressos sem a conveniência (taxa por dentro sai
+  do preço) − descontos = líquido; repasse = líquido − comissão − ISS − custo dos pagamentos (crédito/débito/PIX, só
+  sobre a parte do produtor: proporção líquido ÷ recebido) − despesas. Vendas efetivas = pedidos PAGOS de VENDA +
+  PROMOTOR acertado; cortesias, promotor em aberto e cancelados aparecem à parte. `BorderoConfig` (percentuais em
+  centésimos de %), `Despesa`, `FechamentoFinanceiro` (guarda o borderô em `dados`; um ATIVO por evento, índice
+  parcial na migration; reabrir = REABERTO com motivo), `Despesa.excluidaEm` (excluir só marca) e `Repasse` (cancelar, nunca apagar; com fechamento não passa
+  do saldo). Despesas e configuração só mudam com o borderô aberto (`travarAberto`: `FOR UPDATE` no evento). Fechar
+  exige nenhum pedido AGUARDANDO_PAGAMENTO. Fechado: a tela mostra os números congelados e avisa se o cálculo de
+  hoje diverge. Permissões `financeiro.ver`/`financeiro.editar`; produtor só lê, com as flags `bordero` e
+  `ver-despesas` (sem ela recebe a lista de despesas vazia, só o total). Painel: `features/financeiro/` e
+  `/imprimir/bordero/:id` (A4, `.papel-bordero` preto no branco; usa `@page bordero` nomeada para não mudar o
+  `@page` de 80 mm do ingresso). Fórmula e layout são o padrão inicial, a ajustar com o borderô do Sige.
+- Próximo: fase 11 (relatórios).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.
