@@ -9,6 +9,11 @@ const estilo: Record<StatusPedido, string> = {
   EXPIRADO: 'text-suave',
 };
 
-export function StatusPedidoSelo({ status }: { status: StatusPedido }) {
-  return <span className={`whitespace-nowrap font-medium ${estilo[status]}`}>{StatusPedidoRotulo[status]}</span>;
+/** Tickets de promotor: "aguardando pagamento" é o lote ainda com o promotor; "pago", o acerto feito. */
+export function StatusPedidoSelo({ status, tipo }: { status: StatusPedido; tipo?: string }) {
+  let rotulo = StatusPedidoRotulo[status];
+  if (tipo === 'PROMOTOR' && status === 'AGUARDANDO_PAGAMENTO') rotulo = 'Com o promotor (a acertar)';
+  else if (tipo === 'PROMOTOR' && status === 'PAGO') rotulo = 'Acertado';
+  else if (tipo === 'CORTESIA' && status === 'PAGO') rotulo = 'Emitida';
+  return <span className={`whitespace-nowrap font-medium ${estilo[status]}`}>{rotulo}</span>;
 }

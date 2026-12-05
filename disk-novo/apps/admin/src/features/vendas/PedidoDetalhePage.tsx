@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatarCpf, formatarDinheiro, formatarTelefone, StatusIngressoRotulo, StatusPagamentoRotulo, StatusPedidoRotulo } from '@disk/shared';
 import { api, enviar } from '../../lib/api';
@@ -11,39 +11,68 @@ import type { Pedido } from './tipos';
 
 const rotulosLog: Record<string, string> = {
   codigo: 'Código', evento: 'Evento', itens: 'Itens', total: 'Total', pagamentos: 'Pagamentos', ingressos: 'Ingressos',
-  status: 'Status', motivo: 'Motivo', estorno: 'Estorno', caixa: 'Caixa',
+  status: 'Status', motivo: 'Motivo', estorno: 'Estorno', caixa: 'Caixa', destinatario: 'Para quem', devolvidos: 'Devolvidos',
+  quantidade: 'Quantidade', vendidos: 'Vendidos',
 };
-const acoesLog = { VENDER: 'Venda', IMPRIMIR: 'Impressão', REIMPRIMIR: 'Reimpressão', CANCELAR: 'Cancelamento' };
+const acoesLog = {
+  VENDER: 'Venda', IMPRIMIR: 'Impressão', REIMPRIMIR: 'Reimpressão', CANCELAR: 'Cancelamento',
+  EMITIR_CORTESIA: 'Cortesia emitida', CANCELAR_CORTESIA: 'Cortesia cancelada', EMITIR_PROMOTOR: 'Tickets para o promotor',
+  DEVOLVER_PROMOTOR: 'Devolução do promotor', RECEBER_PROMOTOR: 'Acerto do promotor',
+};
+const titulos = { VENDA: 'Pedido', CORTESIA: 'Cortesia', PROMOTOR: 'Lote do promotor' };
 
 /** Detalhe do pedido: itens, ingressos, pagamentos, cancelamento, reimpressão e log. */
 export function PedidoDetalhePage() {
   const { id } = useParams();
   const tem = useTemPermissao();
   const [cancelar, setCancelar] = useState(false);
+  const [cancelarCortesia, setCancelarCortesia] = useState(false);
+  const [receber, setReceber] = useState(false);
+  const [devolvendo, setDevolvendo] = useState<Set<number> | null>(null);
+  const [params] = useSearchParams();
   const q = useQuery({ queryKey: ['pedido', Number(id)], queryFn: () => api<Pedido>(`/pedidos/${id}`) });
   const p = q.data;
   if (q.error) return <MensagemErro erro={q.error} />;
   if (!p) return <p className="text-suave">Carregando...</p>;
   const ingressos = p.itens.flatMap((i) => i.ingressos.map((x) => ({ ...x, item: i })));
   const imprimir = () => window.open(`/imprimir/pedido/${p.id}`, '_blank', 'width=420,height=800');
+  const comPromotor = p.tipo === 'PROMOTOR' && p.status === 'AGUARDANDO_PAGAMENTO';
+  const valendo = p.status === 'PAGO' || comPromotor;
+  const nuncaImpresso = ingressos.every((x) => x.impressoes === 0);
+  const voltar = p.tipo === 'VENDA' ? { to: '/vendas', texto: 'Pesquisa de vendas' } : { to: `/ticket?aba=${p.tipo === 'CORTESIA' ? 'cortesias' : 'promotores'}`, texto: 'Ticket' };
 
   return (
     <div>
-      <Link to="/vendas" className="text-sm text-suave hover:text-texto">‹ Pesquisa de vendas</Link>
+      <Link to={voltar.to} className="text-sm text-suave hover:text-texto">‹ {voltar.texto}</Link>
+      {params.get('emitido') && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded border bg-sucesso-fundo px-4 py-3 text-sm">
+          <span className="text-sucesso">
+            {p.quantidade} ingresso(s) emitido(s) para <strong>{p.destinatario}</strong>.
+          </span>
+          <Botao autoFocus onClick={imprimir}>Imprimir agora</Botao>
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">
-            Pedido <span className="font-mono">{p.codigo}</span>
+            {titulos[p.tipo]} <span className="font-mono">{p.codigo}</span>
           </h1>
           <p className="text-sm text-suave">
-            <StatusPedidoSelo status={p.status} /> · {dataHora(p.criadoEm)} · {p.pontoVenda.nome}
+            <StatusPedidoSelo status={p.status} tipo={p.tipo} /> · {dataHora(p.criadoEm)} · {p.pontoVenda.nome}
             {p.vendedor ? ` · ${p.vendedor.nome}` : ' · Site'}
             {p.caixaId ? ` · Caixa ${p.caixaId}` : ''}
           </p>
         </div>
-        <div className="flex gap-2">
-          {p.status === 'PAGO' && <Botao variante="secundario" onClick={imprimir}>Reimprimir ingressos</Botao>}
-          {p.status === 'PAGO' && tem('vendas.cancelar') && <Botao variante="perigo" onClick={() => setCancelar(true)}>Cancelar pedido</Botao>}
+        <div className="flex flex-wrap gap-2">
+          {valendo && <Botao variante="secundario" onClick={imprimir}>{nuncaImpresso ? 'Imprimir ingressos' : 'Reimprimir ingressos'}</Botao>}
+          {comPromotor && tem('ticket.promotor') && !devolvendo && (
+            <>
+              <Botao variante="secundario" onClick={() => setDevolvendo(new Set())}>Devolver tickets</Botao>
+              <Botao onClick={() => setReceber(true)}>Receber acerto</Botao>
+            </>
+          )}
+          {p.tipo === 'VENDA' && p.status === 'PAGO' && tem('vendas.cancelar') && <Botao variante="perigo" onClick={() => setCancelar(true)}>Cancelar pedido</Botao>}
+          {p.tipo === 'CORTESIA' && p.status === 'PAGO' && tem('ticket.cortesia') && <Botao variante="perigo" onClick={() => setCancelarCortesia(true)}>Cancelar cortesia</Botao>}
         </div>
       </div>
 
@@ -60,8 +89,14 @@ export function PedidoDetalhePage() {
           <p className="text-suave">#{p.evento.id} · {dataHora(p.evento.dataShow)}</p>
           <p className="text-suave">{p.evento.local.nome} · {p.evento.local.cidade}/{p.evento.local.uf}</p>
         </Bloco>
-        <Bloco titulo="Cliente">
-          {p.cliente ? (
+        <Bloco titulo={p.tipo === 'VENDA' ? 'Cliente' : p.tipo === 'CORTESIA' ? 'Para quem' : 'Promotor'}>
+          {p.tipo !== 'VENDA' ? (
+            <>
+              <p className="font-medium">{p.destinatario}</p>
+              <p className="text-suave">Emitido por {p.vendedor?.nome ?? '-'}</p>
+              {comPromotor && <p className="mt-1 text-aviso">Tickets com o promotor: devolva os que sobrarem e receba o valor dos vendidos.</p>}
+            </>
+          ) : p.cliente ? (
             <>
               <Link to={`/clientes/${p.cliente.id}`} className="font-medium hover:underline">{p.cliente.nome}</Link>
               {p.cliente.cpf && <p className="text-suave">CPF {formatarCpf(p.cliente.cpf)}</p>}
@@ -96,8 +131,8 @@ export function PedidoDetalhePage() {
         ))}
       </Tabela>
 
-      <h2 className="mt-6 mb-2 font-semibold">Pagamentos</h2>
-      <Tabela cabecalho={['Forma', 'Valor', 'Detalhe', 'Status']}>
+      {p.tipo !== 'CORTESIA' && <h2 className="mt-6 mb-2 font-semibold">Pagamentos</h2>}
+      {p.tipo !== 'CORTESIA' && <Tabela cabecalho={['Forma', 'Valor', 'Detalhe', 'Status']}>
         {p.pagamentos.map((g) => (
           <tr key={g.id} className="border-t">
             <td className="px-3 py-2">{g.formaPagamento.nome}</td>
@@ -113,17 +148,39 @@ export function PedidoDetalhePage() {
             <td className={`px-3 py-2 ${g.status === 'ESTORNADO' ? 'text-perigo' : ''}`}>{StatusPagamentoRotulo[g.status]}</td>
           </tr>
         ))}
-        {p.pagamentos.length === 0 && <tr><td colSpan={4} className="px-3 py-4 text-center text-suave">Sem pagamento.</td></tr>}
-      </Tabela>
+        {p.pagamentos.length === 0 && <tr><td colSpan={4} className="px-3 py-4 text-center text-suave">{comPromotor ? 'Acerto ainda não recebido.' : 'Sem pagamento.'}</td></tr>}
+      </Tabela>}
 
-      <h2 className="mt-6 mb-2 font-semibold">Ingressos</h2>
-      <Tabela cabecalho={['Código', 'Área · modalidade', 'Titular', 'Status', 'Impressões']}>
+      <div className="mt-6 mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Ingressos</h2>
+        {devolvendo && (
+          <DevolverTickets pedido={p} selecao={devolvendo} aoFechar={() => setDevolvendo(null)} />
+        )}
+      </div>
+      <Tabela cabecalho={[...(devolvendo ? [''] : []), 'Código', 'Área · modalidade', 'Titular', 'Status', 'Entrada', 'Impressões']}>
         {ingressos.map((x) => (
           <tr key={x.id} className="border-t">
+            {devolvendo && (
+              <td className="px-3 py-2">
+                <input
+                  type="checkbox"
+                  aria-label={`Devolver ${x.codigo}`}
+                  disabled={x.status !== 'VALIDO'}
+                  checked={devolvendo.has(x.id)}
+                  onChange={() => {
+                    const n = new Set(devolvendo);
+                    if (n.has(x.id)) n.delete(x.id);
+                    else n.add(x.id);
+                    setDevolvendo(n);
+                  }}
+                />
+              </td>
+            )}
             <td className="px-3 py-2 font-mono">{x.codigo}</td>
             <td className="px-3 py-2">{x.item.area.nome} · {x.item.modalidade.nome}</td>
             <td className="px-3 py-2">{x.nomeTitular ? `${x.nomeTitular}${x.cpfTitular ? ` · ${formatarCpf(x.cpfTitular)}` : ''}` : <span className="text-suave">-</span>}</td>
             <td className={`px-3 py-2 ${x.status === 'CANCELADO' ? 'text-perigo' : x.status === 'UTILIZADO' ? 'text-suave' : ''}`}>{StatusIngressoRotulo[x.status]}</td>
+            <td className="px-3 py-2 text-suave">{x.validadoEm ? `${dataHora(x.validadoEm)} · ${x.validadoPor?.nome ?? '-'}` : '-'}</td>
             <td className="px-3 py-2">{x.impressoes}{x.impressoEm ? <span className="text-suave"> · última {dataHora(x.impressoEm)}</span> : ''}</td>
           </tr>
         ))}
@@ -133,6 +190,8 @@ export function PedidoDetalhePage() {
       <LogEntidade entidade="Pedido" id={p.id} rotuloCampo={(c) => rotulosLog[c] ?? c} acoes={acoesLog} valores={StatusPedidoRotulo} />
 
       {cancelar && <CancelarPedido pedido={p} aoFechar={() => setCancelar(false)} />}
+      {cancelarCortesia && <CancelarCortesia pedido={p} aoFechar={() => setCancelarCortesia(false)} />}
+      {receber && <ReceberAcerto pedido={p} aoFechar={() => setReceber(false)} />}
     </div>
   );
 }
@@ -177,6 +236,103 @@ function CancelarPedido({ pedido: p, aoFechar }: { pedido: Pedido; aoFechar: () 
         <div className="flex justify-end gap-2">
           <Botao type="button" variante="secundario" onClick={aoFechar}>Voltar</Botao>
           <Botao variante="perigo" disabled={!origem || motivo.trim().length < 5 || m.isPending}>Confirmar cancelamento</Botao>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Atualiza o detalhe e as listas depois de uma ação do Ticket. */
+function useAtualizar(id: number) {
+  const qc = useQueryClient();
+  return (novo: Pedido) => {
+    qc.setQueryData(['pedido', id], novo);
+    qc.invalidateQueries({ queryKey: ['ticket-lotes'] });
+    qc.invalidateQueries({ queryKey: ['ticket-painel'] });
+    qc.invalidateQueries({ queryKey: ['auditoria', 'Pedido', id] });
+    qc.invalidateQueries({ queryKey: ['caixa'] });
+  };
+}
+
+function DevolverTickets({ pedido: p, selecao, aoFechar }: { pedido: Pedido; selecao: Set<number>; aoFechar: () => void }) {
+  const atualizar = useAtualizar(p.id);
+  const restantes = p.itens.flatMap((i) => i.ingressos).filter((x) => x.status !== 'CANCELADO').length - selecao.size;
+  const m = useMutation({
+    mutationFn: () => enviar<Pedido>(`/ticket/promotor/${p.id}/devolver`, 'POST', { ingressos: [...selecao] }),
+    onSuccess: (novo) => {
+      atualizar(novo);
+      aoFechar();
+    },
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-suave">
+        Marque os tickets que o promotor devolveu ({selecao.size}).{selecao.size > 0 && restantes === 0 && ' Todos: o lote será cancelado.'}
+      </span>
+      <MensagemErro erro={m.error} />
+      <Botao variante="secundario" onClick={aoFechar}>Voltar</Botao>
+      <Botao disabled={!selecao.size || m.isPending} onClick={() => m.mutate()}>Confirmar devolução</Botao>
+    </div>
+  );
+}
+
+function ReceberAcerto({ pedido: p, aoFechar }: { pedido: Pedido; aoFechar: () => void }) {
+  const atualizar = useAtualizar(p.id);
+  const formas = useQuery({ queryKey: ['formas-acerto', p.id], queryFn: () => api<{ id: number; nome: string; tipo: string }[]>(`/ticket/promotor/${p.id}/formas-pagamento`) });
+  const [formaId, setFormaId] = useState('');
+  const m = useMutation({
+    mutationFn: () => enviar<Pedido>(`/ticket/promotor/${p.id}/receber`, 'POST', { pagamentos: p.total > 0 ? [{ formaPagamentoId: Number(formaId), valor: p.total }] : [] }),
+    onSuccess: (novo) => {
+      atualizar(novo);
+      aoFechar();
+    },
+  });
+  const validos = p.itens.flatMap((i) => i.ingressos).filter((x) => x.status !== 'CANCELADO').length;
+  return (
+    <Modal titulo={`Acerto do promotor · ${p.destinatario ?? ''}`} aoFechar={aoFechar}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <p className="text-sm">
+          Ficaram com o promotor <strong>{validos}</strong> ticket(s), que contam como vendidos. Valor do acerto: <strong>{formatarDinheiro(p.total)}</strong>.
+        </p>
+        <p className="text-xs text-suave">Sobrou ticket? Feche esta janela e use "Devolver tickets" antes. O valor entra no seu caixa aberto.</p>
+        {p.total > 0 && (
+          <Selecao label="Forma de pagamento *" value={formaId} onChange={(e) => setFormaId(e.target.value)}>
+            <option value="">Selecione...</option>
+            {formas.data?.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+          </Selecao>
+        )}
+        <MensagemErro erro={m.error ?? formas.error} />
+        <div className="flex justify-end gap-2">
+          <Botao type="button" variante="secundario" onClick={aoFechar}>Voltar</Botao>
+          <Botao disabled={(p.total > 0 && !formaId) || m.isPending}>Confirmar acerto</Botao>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function CancelarCortesia({ pedido: p, aoFechar }: { pedido: Pedido; aoFechar: () => void }) {
+  const atualizar = useAtualizar(p.id);
+  const [motivo, setMotivo] = useState('');
+  const m = useMutation({
+    mutationFn: () => enviar<Pedido>(`/ticket/cortesias/${p.id}/cancelar`, 'POST', { motivo }),
+    onSuccess: (novo) => {
+      atualizar(novo);
+      aoFechar();
+    },
+  });
+  return (
+    <Modal titulo={`Cancelar cortesia ${p.codigo}`} aoFechar={aoFechar}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <p className="text-sm">Os {p.quantidade} ingresso(s) deixam de valer e voltam para o estoque.</p>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium">Motivo *</span>
+          <textarea className="min-h-20 rounded border bg-superficie px-3 py-2" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} />
+        </label>
+        <MensagemErro erro={m.error} />
+        <div className="flex justify-end gap-2">
+          <Botao type="button" variante="secundario" onClick={aoFechar}>Voltar</Botao>
+          <Botao variante="perigo" disabled={motivo.trim().length < 5 || m.isPending}>Cancelar cortesia</Botao>
         </div>
       </form>
     </Modal>

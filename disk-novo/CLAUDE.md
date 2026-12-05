@@ -47,6 +47,11 @@ Leia-o antes de implementar uma fase nova.
 
 ## Comandos
 - `pnpm test` (testes do cálculo de preço em `packages/shared/src/testes/`), `pnpm dev`, `pnpm build`, `pnpm db:up`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:studio`
+- Migration sem terminal interativo (`prisma migrate dev` não roda): crie o banco `disk_shadow`, gere com
+  `npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma
+  --shadow-database-url <url do disk_shadow> --script > prisma/migrations/<AAAAMMDDhhmmss>_<nome>/migration.sql`,
+  apague o `disk_shadow` e rode `npx prisma migrate deploy`. O nome da pasta usa a hora **UTC** (`date -u`), como o
+  Prisma faz: a ordem das pastas é a ordem de aplicação num banco novo.
 
 ## Estado atual
 - Fase 0: esqueleto. Fase 1: login JWT com refresh, troca obrigatória de senha provisória,
@@ -129,5 +134,22 @@ Leia-o antes de implementar uma fase nova.
   `src/lib/cliente.ts` guarda sessão e carrinho no localStorage (`disk.site.sessao`, `disk.site.carrinho`).
   Mesmo tema do painel (tokens copiados em `src/app/globals.css`, escolha em `disk.site.tema`); o QR do
   ingresso (`.qr-ingresso`) é sempre preto no branco. No dev, o cartão manda `tok_<4 últimos dígitos>`.
-- Próximo: fase 9 (ticket e validação: cortesias, tickets de promotor, app de validação por QR).
+- Fase 9: menu Ticket em `src/ingressos/` (`/api/ticket/...` e `/api/portaria/...`). `Pedido.tipo` = VENDA |
+  CORTESIA | PROMOTOR (+ `destinatario`). Cortesia: sai como Inteira com valor zero, status PAGO, baixa estoque
+  (pode sair de área bloqueada e de evento em rascunho). Promotor: lote consignado pelo preço da modalidade, sem
+  taxa, status AGUARDANDO_PAGAMENTO **sem** `expiraEm` (a expiração do site não pega); os tickets já valem na
+  portaria e podem ser impressos; `devolver` cancela os que sobraram e recalcula o lote (todos devolvidos =
+  cancelado); `receber` faz o acerto (equipe: no caixa aberto; produtor com a flag: sem caixa). Permissões:
+  `ticket.cortesia`, `ticket.promotor`, `ticket.validar` (perfil "Portaria" só com esta); produtor precisa da
+  permissão no perfil **e** da flag no evento (`imprimir-cortesias`, `*-tickets-promotor`, `validacao`).
+  `VendasService.garantirAcessoPedido` libera cortesia/promotor para quem tem a permissão do Ticket.
+  Pesquisa de vendas mostra só VENDA, a não ser com `tipo=` ou buscando por código.
+- Portaria (`ValidacaoService`): confere a assinatura do QR (`DI1.<código>.<assinatura>`) ou aceita o código
+  digitado; marca UTILIZADO com `updateMany where status=VALIDO` (uso único mesmo com leituras simultâneas);
+  toda leitura vira `LeituraPortaria` (resultado LIBERADO, JA_UTILIZADO, CANCELADO, OUTRO_EVENTO, NAO_PAGO,
+  INVALIDO). Offline: o aparelho baixa `/portaria/:id/offline`, valida pela lista (localStorage) e manda as
+  leituras em `/sincronizar`, aplicadas pela hora do aparelho (a mais antiga vale). Desfazer entrada: só equipe
+  interna, fica no log. No painel, `/portaria` abre em tela cheia (fora do `Layout`, item de menu com
+  `telaCheia`), com leitor USB (campo sempre em foco), câmera (`jsqr`) e bipe.
+- Próximo: fase 10 (financeiro: borderô, despesas, repasses).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.

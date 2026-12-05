@@ -57,6 +57,8 @@ export class PesquisarPedidosDto extends PaginacaoDto {
   @IsOptional() @IsString() @MaxLength(100) transacao?: string;
   @IsOptional() @IsDateString() de?: string;
   @IsOptional() @IsDateString() ate?: string;
+  /** Sem filtro, só vendas (cortesias e promotor ficam no menu Ticket); buscando por código, todos. */
+  @IsOptional() @IsIn(['VENDA', 'CORTESIA', 'PROMOTOR', 'TODOS']) tipo?: 'VENDA' | 'CORTESIA' | 'PROMOTOR' | 'TODOS';
 }
 
 export class CancelarPedidoDto {

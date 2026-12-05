@@ -218,6 +218,21 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
   `next start` com a mesma `API_URL`.
 - Tema claro e escuro, igual ao painel; o QR do ingresso é sempre preto no branco.
 
+## Ticket e portaria (fase 9)
+
+- **Cortesias** (menu Ticket): escolha o evento, as áreas e para quem é. Saem com valor zero, baixam o estoque
+  e imprimem com "CORTESIA" no ingresso.
+- **Tickets de promotor**: o promotor leva um lote pelo preço da modalidade. Depois, no lote, marque os tickets
+  que ele devolveu (voltam para o estoque) e receba o valor dos que ficaram com ele (entra no caixa).
+- **Consultar ingresso**: pelo código ou lendo o QR, mostra a situação, o pedido e todas as leituras na portaria.
+  Entrada registrada por engano pode ser desfeita (fica no log).
+- **Portaria** (`/portaria`, tela cheia, boa no celular): leia o QR com o leitor USB, com a câmera ou digite o
+  código. Verde = entrada liberada; vermelho = recusado (já utilizado, cancelado, outro evento, inválido).
+  Meia-entrada avisa para conferir o documento. Sem internet: baixe a lista antes; a portaria valida por ela e
+  sincroniza sozinha quando a conexão volta.
+- Perfil **Portaria**: só a tela de validação. Produtores validam e emitem cortesias/tickets de promotor nos
+  eventos em que têm a permissão correspondente.
+
 ## Tema claro e escuro
 
 Cada usuário escolhe no topo da tela: **Claro**, **Escuro** ou **Sistema** (segue o computador ou

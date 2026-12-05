@@ -16,6 +16,9 @@ const dataHoraLonga = (d: string) =>
  * (a partir da 2ª vira "reimpressão" no log) e chama a impressão do navegador.
  * O papel é sempre preto no branco, independente do tema da tela. Só pedidos pagos saem.
  */
+/** Pagos, ou tickets de promotor ainda com ele (consignados). */
+const valendo = (p: Pedido) => p.status === 'PAGO' || (p.tipo === 'PROMOTOR' && p.status === 'AGUARDANDO_PAGAMENTO');
+
 export function ImprimirPedidoPage() {
   const s = useSessao();
   const { id } = useParams();
@@ -25,11 +28,11 @@ export function ImprimirPedidoPage() {
   const [qrs, setQrs] = useState<Record<string, string> | null>(null);
   const [erro, setErro] = useState('');
   const registrado = useRef(false);
-  const pagos = (pedidos.data ?? []).filter((p) => p.status === 'PAGO' && p.itens.some((i) => i.ingressos.some((x) => x.status === 'VALIDO')));
+  const pagos = (pedidos.data ?? []).filter((p) => valendo(p) && p.itens.some((i) => i.ingressos.some((x) => x.status === 'VALIDO')));
 
   useEffect(() => {
     if (!pedidos.data) return;
-    const ingressos = pedidos.data.filter((p) => p.status === 'PAGO').flatMap((p) => p.itens.flatMap((i) => i.ingressos)).filter((x) => x.status === 'VALIDO');
+    const ingressos = pedidos.data.filter(valendo).flatMap((p) => p.itens.flatMap((i) => i.ingressos)).filter((x) => x.status === 'VALIDO');
     Promise.all(ingressos.map(async (x) => [x.codigo, await QRCode.toString(x.qr, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })] as const))
       .then((lista) => setQrs(Object.fromEntries(lista)))
       .catch(() => setErro('Não consegui gerar o QR code'));
@@ -89,6 +92,9 @@ function Ingresso({ pedido: p, item, ingresso: x, qr }: { pedido: Pedido; item: 
           {x.cpfTitular ? ` · CPF ${formatarCpf(x.cpfTitular)}` : ''}
         </p>
       )}
+      {p.tipo === 'CORTESIA' ? (
+        <p className="area">CORTESIA</p>
+      ) : (
       <table>
         <tbody>
           <tr><td>Ingresso</td><td>{formatarDinheiro(item.taxaPorDentro ? item.valorUnitario - item.taxaUnitaria : item.valorUnitario)}</td></tr>
@@ -96,6 +102,7 @@ function Ingresso({ pedido: p, item, ingresso: x, qr }: { pedido: Pedido; item: 
           <tr className="forte"><td>Total</td><td>{formatarDinheiro(item.totalUnitario)}</td></tr>
         </tbody>
       </table>
+      )}
       <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
       <p className="codigo">{x.codigo}</p>
       <hr />
@@ -103,7 +110,7 @@ function Ingresso({ pedido: p, item, ingresso: x, qr }: { pedido: Pedido; item: 
         Pedido {p.codigo} · {p.pontoVenda.nome}
         {p.vendedor ? ` · ${p.vendedor.nome}` : ''}
         <br />
-        Vendido em {new Date(p.pagoEm ?? p.criadoEm).toLocaleString('pt-BR')} · {rotuloClassificacao(p.evento.classificacaoEtaria)}
+        {p.tipo === 'VENDA' ? 'Vendido' : 'Emitido'} em {new Date(p.pagoEm ?? p.criadoEm).toLocaleString('pt-BR')} · {rotuloClassificacao(p.evento.classificacaoEtaria)}
         <br />
         Ingresso válido para uma única entrada. Não aceite cópias.
       </p>

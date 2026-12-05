@@ -53,5 +53,10 @@ export function useSessao() {
 
 export function useTemPermissao() {
   const s = useSessao();
-  return (permissao?: string) => !permissao || !!s?.usuario.permissoes.includes(permissao);
+  /** Uma permissão, ou uma lista (basta ter uma delas). */
+  return (permissao?: string | readonly string[]) => {
+    if (!permissao || (Array.isArray(permissao) && !permissao.length)) return true;
+    const lista: readonly string[] = typeof permissao === 'string' ? [permissao] : permissao;
+    return lista.some((x) => !!s?.usuario.permissoes.includes(x));
+  };
 }

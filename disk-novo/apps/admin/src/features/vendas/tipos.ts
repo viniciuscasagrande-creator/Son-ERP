@@ -1,4 +1,4 @@
-import type { StatusIngresso, StatusPagamento, StatusPedido, TipoIngresso, TipoModalidade } from '@disk/shared';
+import type { StatusIngresso, StatusPagamento, StatusPedido, TipoIngresso, TipoModalidade, TipoPedido } from '@disk/shared';
 
 export interface IngressoPedido {
   id: number;
@@ -10,12 +10,16 @@ export interface IngressoPedido {
   cpfTitular: string | null;
   impressoes: number;
   impressoEm: string | null;
+  validadoEm: string | null;
+  validadoPor: { id: number; nome: string } | null;
 }
 
 export interface Pedido {
   id: number;
   codigo: string;
   status: StatusPedido;
+  tipo: TipoPedido;
+  destinatario: string | null;
   subtotal: number;
   taxas: number;
   desconto: number;
@@ -92,6 +96,8 @@ export interface PedidoResumo {
   id: number;
   codigo: string;
   status: StatusPedido;
+  tipo: TipoPedido;
+  destinatario: string | null;
   total: number;
   quantidade: number;
   criadoEm: string;

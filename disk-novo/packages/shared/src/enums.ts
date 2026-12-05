@@ -219,3 +219,26 @@ export const StatusIngressoRotulo: Record<StatusIngresso, string> = { VALIDO: 'V
 export const TipoIngresso = { VENDA: 'VENDA', CORTESIA: 'CORTESIA', PROMOTOR: 'PROMOTOR' } as const;
 export type TipoIngresso = (typeof TipoIngresso)[keyof typeof TipoIngresso];
 export const TipoIngressoRotulo: Record<TipoIngresso, string> = { VENDA: 'Venda', CORTESIA: 'Cortesia', PROMOTOR: 'Promotor' };
+
+export const TipoPedido = { VENDA: 'VENDA', CORTESIA: 'CORTESIA', PROMOTOR: 'PROMOTOR' } as const;
+export type TipoPedido = (typeof TipoPedido)[keyof typeof TipoPedido];
+export const TipoPedidoRotulo: Record<TipoPedido, string> = { VENDA: 'Venda', CORTESIA: 'Cortesia', PROMOTOR: 'Tickets de promotor' };
+
+/** Resultado de cada leitura na portaria. */
+export const ResultadoLeitura = {
+  LIBERADO: 'LIBERADO',
+  JA_UTILIZADO: 'JA_UTILIZADO',
+  CANCELADO: 'CANCELADO',
+  OUTRO_EVENTO: 'OUTRO_EVENTO',
+  NAO_PAGO: 'NAO_PAGO',
+  INVALIDO: 'INVALIDO',
+} as const;
+export type ResultadoLeitura = (typeof ResultadoLeitura)[keyof typeof ResultadoLeitura];
+export const ResultadoLeituraRotulo: Record<ResultadoLeitura, string> = {
+  LIBERADO: 'Entrada liberada',
+  JA_UTILIZADO: 'Ingresso já utilizado',
+  CANCELADO: 'Ingresso cancelado',
+  OUTRO_EVENTO: 'Ingresso de outro evento',
+  NAO_PAGO: 'Pedido não pago',
+  INVALIDO: 'Ingresso inválido',
+};

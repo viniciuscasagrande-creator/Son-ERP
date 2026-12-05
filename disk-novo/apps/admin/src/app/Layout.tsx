@@ -71,7 +71,7 @@ export function Layout() {
 }
 
 /** Bloqueia a página se o usuário não tiver a permissão (o menu já esconde, isto cobre URL digitada). */
-export function ExigePermissao({ permissao, children }: { permissao?: string; children: React.ReactNode }) {
+export function ExigePermissao({ permissao, children }: { permissao?: string | readonly string[]; children: React.ReactNode }) {
   const tem = useTemPermissao();
   if (!tem(permissao)) {
     return <p className="text-suave">Você não tem permissão para acessar esta página.</p>;

@@ -16,6 +16,8 @@ import { BilheteriaPage } from '../features/bilheteria/BilheteriaPage';
 import { ImprimirPedidoPage } from '../features/vendas/ImprimirPedidoPage';
 import { VendasPage } from '../features/vendas/VendasPage';
 import { PedidoDetalhePage } from '../features/vendas/PedidoDetalhePage';
+import { TicketPage } from '../features/ticket/TicketPage';
+import { PortariaPage } from '../features/portaria/PortariaPage';
 
 const prontas: Record<string, React.ReactNode> = {
   '/': <DashboardPage />,
@@ -26,6 +28,7 @@ const prontas: Record<string, React.ReactNode> = {
   '/caixa': <CaixaPage />,
   '/bilheteria': <BilheteriaPage />,
   '/vendas': <VendasPage />,
+  '/ticket': <TicketPage />,
 };
 
 export const router = createBrowserRouter([
@@ -33,6 +36,8 @@ export const router = createBrowserRouter([
   // Fora do layout: página só com os ingressos, para a impressora.
   { path: '/imprimir/pedido/:id', element: <ImprimirPedidoPage /> },
   { path: '/imprimir/pedidos', element: <ImprimirPedidoPage /> },
+  // Portaria em tela cheia (sem menu lateral), pensada para celular.
+  { path: '/portaria', element: <PortariaPage /> },
   {
     path: '/',
     element: <Layout />,
@@ -63,7 +68,15 @@ export const router = createBrowserRouter([
           </ExigePermissao>
         ),
       },
-      ...menu.map((item) => ({
+      {
+        path: 'ticket/lotes/:id',
+        element: (
+          <ExigePermissao permissao={['ticket.cortesia', 'ticket.promotor', 'vendas.ver']}>
+            <PedidoDetalhePage />
+          </ExigePermissao>
+        ),
+      },
+      ...menu.filter((item) => !item.telaCheia).map((item) => ({
         path: item.rota === '/' ? undefined : item.rota.slice(1),
         index: item.rota === '/',
         element: (

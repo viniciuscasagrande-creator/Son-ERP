@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { formatarCpf, formatarDinheiro, StatusPagamentoRotulo, StatusPedido, StatusPedidoRotulo, type StatusPagamento } from '@disk/shared';
+import { formatarCpf, formatarDinheiro, StatusPagamentoRotulo, StatusPedido, StatusPedidoRotulo, TipoPedidoRotulo, type StatusPagamento } from '@disk/shared';
 import { api } from '../../lib/api';
 import { dataCurta } from '../../lib/datas';
 import { Botao, Campo, dataHora, MensagemErro, Selecao } from '../../components/ui';
@@ -99,6 +99,12 @@ export function VendasPage() {
           <option value="">Todas</option>
           {modos.data?.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
         </Selecao>
+        <Selecao label="Tipo" {...campo('tipo')}>
+          <option value="">Vendas</option>
+          <option value="CORTESIA">Cortesias</option>
+          <option value="PROMOTOR">Tickets de promotor</option>
+          <option value="TODOS">Todos</option>
+        </Selecao>
         <div className="grid grid-cols-2 gap-2">
           <Campo label="De" type="date" {...campo('de')} />
           <Campo label="Até" type="date" {...campo('ate')} />
@@ -138,14 +144,19 @@ export function VendasPage() {
             </thead>
             <tbody>
               {itens.map((p) => (
-                <tr key={p.id} onClick={() => navegar(`/vendas/${p.id}`)} className="cursor-pointer border-t align-top hover:bg-realce">
+                <tr key={p.id} onClick={() => navegar(p.tipo === 'VENDA' ? `/vendas/${p.id}` : `/ticket/lotes/${p.id}`)} className="cursor-pointer border-t align-top hover:bg-realce">
                   <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                     {p.status === 'PAGO' && <input type="checkbox" aria-label={`Selecionar ${p.codigo}`} checked={selecao.has(p.id)} onChange={() => alternar(p.id)} />}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.codigo}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{dataHora(p.criadoEm)}</td>
                   <td className="px-3 py-2">
-                    {p.cliente ? (
+                    {p.tipo !== 'VENDA' ? (
+                      <>
+                        {p.destinatario}
+                        <span className="block text-xs text-suave">{TipoPedidoRotulo[p.tipo]}</span>
+                      </>
+                    ) : p.cliente ? (
                       <>
                         {p.cliente.nome}
                         {p.cliente.cpf && <span className="block text-xs text-suave">{formatarCpf(p.cliente.cpf)}</span>}
@@ -171,7 +182,7 @@ export function VendasPage() {
                   </td>
                   <td className="px-3 py-2">{p.quantidade}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{formatarDinheiro(p.total)}</td>
-                  <td className="px-3 py-2"><StatusPedidoSelo status={p.status} /></td>
+                  <td className="px-3 py-2"><StatusPedidoSelo status={p.status} tipo={p.tipo} /></td>
                 </tr>
               ))}
               {itens.length === 0 && (

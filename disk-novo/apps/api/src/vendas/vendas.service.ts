@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Prisma } from '@prisma/client';
+import { Prisma, TipoIngresso, TipoPedido } from '@prisma/client';
 import { calcularPreco, cpfValido, formatarDinheiro, somenteDigitos } from '@disk/shared';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { CaixaService } from '../caixa/caixa.service';
@@ -25,7 +25,7 @@ const incluirPedido = {
     include: {
       area: { select: { id: true, nome: true } },
       modalidade: { select: { id: true, nome: true, tipo: true } },
-      ingressos: { orderBy: { id: 'asc' } },
+      ingressos: { orderBy: { id: 'asc' }, include: { validadoPor: { select: { id: true, nome: true } } } },
     },
     orderBy: { id: 'asc' },
   },
@@ -34,7 +34,16 @@ const incluirPedido = {
 
 type PedidoCompleto = Prisma.PedidoGetPayload<{ include: typeof incluirPedido }>;
 
+/** Pago, ou tickets de promotor ainda com ele (consignados): os ingressos valem e podem ser impressos. */
+const temIngressosAtivos = (p: { status: string; tipo: string }) => p.status === 'PAGO' || (p.tipo === 'PROMOTOR' && p.status === 'AGUARDANDO_PAGAMENTO');
+
 type ItemPedidoEntrada = { areaId: number; modalidadeId: number; quantidade: number; titulares?: { nome?: string; cpf?: string }[] };
+
+/** Permissão global e flags por evento que dão acesso aos pedidos de cortesia e de promotor. */
+const ACESSO_TICKET: Partial<Record<TipoPedido, { permissao: string; flags: string[] }>> = {
+  CORTESIA: { permissao: 'ticket.cortesia', flags: ['imprimir-cortesias'] },
+  PROMOTOR: { permissao: 'ticket.promotor', flags: ['imprimir-tickets-promotor', 'receber-tickets-promotor', 'cancelar-tickets-promotor'] },
+};
 
 const agora = () => new Date();
 /** "2026-12-04" vale o dia inteiro (no fuso do servidor); data com hora vale como veio. */
@@ -232,7 +241,7 @@ export class VendasService {
   /** Registra a impressão de vários pedidos (só entram os pagos com ingresso válido; os outros são ignorados). */
   async impressaoLote(ids: number[]) {
     const lista = await this.lote(ids);
-    const pagos = lista.filter((p) => p.status === 'PAGO' && p.itens.some((i) => i.ingressos.some((x) => x.status === 'VALIDO')));
+    const pagos = lista.filter((p) => temIngressosAtivos(p) && p.itens.some((i) => i.ingressos.some((x) => x.status === 'VALIDO')));
     for (const p of pagos) await this.registrarImpressao(p.id);
     return { impressos: pagos.length, ignorados: lista.length - pagos.length };
   }
@@ -261,6 +270,7 @@ export class VendasService {
       const t = f.transacao.trim();
       e.push({ pagamentos: { some: { OR: [{ codigoTransacao: t }, { autorizacao: t }] } } });
     }
+    if (f.tipo !== 'TODOS' && (f.tipo || !f.codigo?.trim())) e.push({ tipo: f.tipo ?? 'VENDA' });
     if (f.status) e.push({ status: f.status === 'CANCELADOS' ? { in: ['CANCELADO_CLIENTE', 'CANCELADO_EMPRESA', 'ESTORNADO'] } : f.status });
     if (f.de) e.push({ criadoEm: { gte: inicioDoDia(f.de) } });
     if (f.ate) e.push({ criadoEm: { lte: fimDoDia(f.ate) } });
@@ -282,6 +292,8 @@ export class VendasService {
           id: true,
           codigo: true,
           status: true,
+          tipo: true,
+          destinatario: true,
           total: true,
           quantidade: true,
           criadoEm: true,
@@ -380,7 +392,7 @@ export class VendasService {
     const p = await this.prisma.pedido.findUnique({ where: { id }, include: incluirPedido });
     if (!p) throw new NotFoundException('Pedido não encontrado');
     await this.garantirAcessoPedido(p);
-    if (p.status !== 'PAGO') throw new BadRequestException('Só pedidos pagos têm ingressos para imprimir');
+    if (!temIngressosAtivos(p)) throw new BadRequestException('Só pedidos pagos têm ingressos para imprimir');
     const todos = p.itens.flatMap((i) => i.ingressos).filter((x) => x.status === 'VALIDO');
     const alvo = ingressos?.length ? todos.filter((x) => ingressos.includes(x.id)) : todos;
     if (!alvo.length) throw new BadRequestException('Nenhum ingresso válido para imprimir');
@@ -484,8 +496,13 @@ export class VendasService {
     const total = calculados.reduce((s, i) => s + i.valores.total * i.quantidade, 0);
     const comissao = calculados.reduce((s, i) => s + i.valores.comissao * i.quantidade, 0);
     
-    // Estoque: baixa condicional; se outra venda levou antes, nada é alterado e a venda para.
-    for (const i of calculados) {
+    await this.baixarEstoque(tx, calculados);
+    return { calculados, quantidade, subtotal, taxas, total, comissao };
+  }
+
+  /** Estoque: baixa condicional; se outra venda levou antes, nada é alterado e a operação para. */
+  async baixarEstoque(tx: Prisma.TransactionClient, itens: { area: { id: number; nome: string }; quantidade: number }[]) {
+    for (const i of itens) {
       const r = await tx.area.updateMany({
         where: { id: i.area.id, quantidadeDisponivel: { gte: i.quantidade } },
         data: { quantidadeDisponivel: { decrement: i.quantidade } },
@@ -497,15 +514,21 @@ export class VendasService {
         );
       }
     }
-    return { calculados, quantidade, subtotal, taxas, total, comissao };
   }
 
-  async emitirIngressos(tx: Prisma.TransactionClient, pedidoItemId: number, eventoId: number, titulares: { nome?: string; cpf?: string }[]) {
+  async emitirIngressos(
+    tx: Prisma.TransactionClient,
+    pedidoItemId: number,
+    eventoId: number,
+    titulares: { nome?: string; cpf?: string }[],
+    tipo: TipoIngresso = 'VENDA',
+  ) {
     await tx.ingresso.createMany({
       data: titulares.map((t) => ({
         codigo: gerarCodigo(12),
         pedidoItemId,
         eventoId,
+        tipo,
         nomeTitular: t.nome ?? null,
         cpfTitular: t.cpf ?? null,
       })),
@@ -568,7 +591,7 @@ export class VendasService {
     });
   }
 
-  private titulares(area: string, nominal: boolean, quantidade: number, lista: { nome?: string; cpf?: string }[]) {
+  titulares(area: string, nominal: boolean, quantidade: number, lista: { nome?: string; cpf?: string }[]) {
     if (lista.length > quantidade) throw new BadRequestException(`Mais titulares que ingressos em "${area}"`);
     const saida = Array.from({ length: quantidade }, (_, i) => {
       const nome = lista[i]?.nome?.trim() || undefined;
@@ -580,7 +603,7 @@ export class VendasService {
     return saida;
   }
 
-  private validarPagamentos(dto: VenderDto, formas: { id: number; nome: string; tipo: string }[], total: number) {
+  validarPagamentos(dto: Pick<VenderDto, 'pagamentos'>, formas: { id: number; nome: string; tipo: string }[], total: number) {
     if (total === 0 && dto.pagamentos.length === 0) return [];
     if (!dto.pagamentos.length) throw new BadRequestException('Informe o pagamento');
     const saida = dto.pagamentos.map((p) => {
@@ -606,14 +629,21 @@ export class VendasService {
     return saida;
   }
 
-  private async garantirAcessoPedido(p: { vendedorId: number | null; eventoId: number }) {
+  /**
+   * Quem pode ver o pedido: `vendas.ver` (produtor: com a flag "Vendas" no evento), o próprio vendedor
+   * com caixa, e nos de cortesia e de promotor quem tem a permissão do Ticket (produtor: com a flag do evento).
+   */
+  async garantirAcessoPedido(p: { vendedorId: number | null; eventoId: number; tipo: TipoPedido }) {
     const u = contexto.atual().usuario!;
+    const ticket = ACESSO_TICKET[p.tipo];
     if (u.tipoUsuario === 'PRODUTOR') {
       const r = await this.prisma.eventoResponsavel.findUnique({ where: { eventoId_usuarioId: { eventoId: p.eventoId, usuarioId: u.id } } });
       if (u.permissoes.includes('vendas.ver') && r?.permissoes.includes('vendas')) return;
+      if (ticket && u.permissoes.includes(ticket.permissao) && r?.permissoes.some((f) => ticket.flags.includes(f))) return;
       throw new NotFoundException('Pedido não encontrado');
     }
     if (u.permissoes.includes('vendas.ver')) return;
+    if (ticket && u.permissoes.includes(ticket.permissao)) return;
     if (u.permissoes.includes('caixa.operar') && p.vendedorId === u.id) return;
     throw new ForbiddenException('Sem permissão para ver este pedido');
   }

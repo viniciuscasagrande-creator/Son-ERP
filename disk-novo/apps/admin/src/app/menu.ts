@@ -5,7 +5,10 @@ export interface ItemMenu {
   rota: string;
   titulo: string;
   fase: number;
-  permissao?: Permissao;
+  /** Uma permissão ou uma lista (basta ter uma). */
+  permissao?: Permissao | Permissao[];
+  /** Abre fora do layout (sem menu lateral), para celular: ex. Portaria. */
+  telaCheia?: boolean;
 }
 
 const P = Permissoes;
@@ -18,7 +21,8 @@ export const menu: ItemMenu[] = [
   { rota: '/bilheteria', titulo: 'Bilheteria', fase: 6, permissao: P.CAIXA_OPERAR },
   { rota: '/vendas', titulo: 'Vendas', fase: 7, permissao: P.VENDAS_VER },
   { rota: '/ecommerce', titulo: 'Ecommerce', fase: 8, permissao: P.CONFIGURACAO },
-  { rota: '/ticket', titulo: 'Ticket', fase: 9, permissao: P.VENDAS_VER },
+  { rota: '/ticket', titulo: 'Ticket', fase: 9, permissao: [P.TICKET_CORTESIA, P.TICKET_PROMOTOR, P.TICKET_VALIDAR] },
+  { rota: '/portaria', titulo: 'Portaria', fase: 9, permissao: P.TICKET_VALIDAR, telaCheia: true },
   { rota: '/financeiro', titulo: 'Financeiro', fase: 10, permissao: P.FINANCEIRO_VER },
   { rota: '/relatorios', titulo: 'Relatórios', fase: 11, permissao: P.RELATORIOS_VER },
   { rota: '/entregas', titulo: 'Entregas', fase: 12, permissao: P.VENDAS_VER },
