@@ -5,7 +5,7 @@ telas levantadas do sistema antigo, modelo de dados e roadmap, está em `docs/PL
 Leia-o antes de implementar uma fase nova.
 
 ## Stack
-- Monorepo pnpm: `apps/api` (NestJS 11 + Prisma 6 + PostgreSQL), `apps/admin` (React 19 + Vite + Tailwind 4 + TanStack Query + React Router 7), `packages/shared` (TypeScript compilado para CommonJS).
+- Monorepo pnpm: `apps/api` (NestJS 11 + Prisma 6 + PostgreSQL), `apps/admin` (React 19 + Vite + Tailwind 4 + TanStack Query + React Router 7), `apps/site` (Next.js 16 App Router + Tailwind 4, loja pública na porta 3001), `packages/shared` (TypeScript compilado para CommonJS).
 - Infra local via `docker-compose.yml`: Postgres, Redis, MinIO.
 
 ## Convenções
@@ -120,6 +120,14 @@ Leia-o antes de implementar uma fase nova.
   Cancelar no painel um pedido do site pede o estorno ao gateway. E-mail: `src/email/` (sem `SMTP_URL`, grava
   .eml em `armazenamento/emails/`).
 - Pendente para produção: escolher e integrar o gateway real (classe nova que estende `Gateway`).
-- Próximo: fase 8b (site público em Next.js em `apps/site`: vitrine, página do evento, carrinho, checkout,
-  minha conta com e-ticket).
+- Fase 8b: site público em `apps/site` (Next.js 16, porta 3001). `next.config.ts` repassa `/api/*` para
+  `API_URL` (padrão `http://localhost:3000`; vale no build, então rode o build com a mesma `API_URL`).
+  Páginas: `/` (vitrine com busca, cidade e gênero), `/evento/[slug]` (SSR com metadados para SEO + escolha de
+  ingressos), `/entrar` (login/cadastro, `?voltar=`), `/checkout` (titulares das áreas nominais, entrega,
+  PIX ou cartão), `/conta` e `/conta/pedidos/[codigo]` (QR do PIX com contagem regressiva e consulta a cada 4 s,
+  ingressos com QR e PDF). Busca no servidor por `src/lib/api.ts` (`server-only`); no navegador,
+  `src/lib/cliente.ts` guarda sessão e carrinho no localStorage (`disk.site.sessao`, `disk.site.carrinho`).
+  Mesmo tema do painel (tokens copiados em `src/app/globals.css`, escolha em `disk.site.tema`); o QR do
+  ingresso (`.qr-ingresso`) é sempre preto no branco. No dev, o cartão manda `tok_<4 últimos dígitos>`.
+- Próximo: fase 9 (ticket e validação: cortesias, tickets de promotor, app de validação por QR).
 - Hospedagem gratuita durante a construção: ver `docs/HOSPEDAGEM.md`.

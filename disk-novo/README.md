@@ -47,7 +47,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-Abra http://localhost:5173 e entre com o usuário `admin` e a senha definida em `SEED_ADMIN_SENHA`
+O site da loja abre em http://localhost:3001. Abra http://localhost:5173 (painel) e entre com o usuário `admin` e a senha definida em `SEED_ADMIN_SENHA`
 (`apps/api/.env`). No primeiro acesso o sistema obriga a trocar essa senha.
 
 O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro** e um cliente de teste.
@@ -56,7 +56,7 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 
 | Comando | O que faz |
 |---|---|
-| `pnpm dev` | Sobe API e painel juntos |
+| `pnpm dev` | Sobe API, painel e site juntos |
 | `pnpm dev:api` / `pnpm dev:admin` | Sobe só um deles |
 | `pnpm build` | Compila tudo |
 | `pnpm db:up` / `pnpm db:down` | Liga e desliga Postgres, Redis e MinIO (Docker) |
@@ -208,6 +208,15 @@ O seed cria os perfis **Administrador**, **SAC**, **Bilheteiro** e **Financeiro*
 - Desenvolvimento: `PAGAMENTO_GATEWAY=simulado`. Para "pagar" um PIX:
   `POST /api/loja/simulador/<codigoTransacao>` com `{ "status": "PAGO" }`. No cartão, o token `tok_recusado` é recusado.
 - Quem já comprou no balcão cria a conta no site com o mesmo CPF e e-mail e passa a ver seus pedidos.
+
+## Site da loja (fase 8b)
+
+- `apps/site`, em Next.js, na porta 3001: vitrine, página do evento, carrinho, entrar/criar conta, checkout
+  com PIX (QR e copia e cola, com contagem da reserva) ou cartão, e "Meus ingressos" com QR e PDF.
+- Fala com a API por `/api` (repassado para `API_URL`, padrão `http://localhost:3000`). Para outra porta:
+  `$env:API_URL='http://localhost:3010'; pnpm --filter @disk/site dev`. Em produção, `next build` e
+  `next start` com a mesma `API_URL`.
+- Tema claro e escuro, igual ao painel; o QR do ingresso é sempre preto no branco.
 
 ## Tema claro e escuro
 

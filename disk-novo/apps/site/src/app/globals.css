@@ -1,0 +1,125 @@
+/* Site público: mesma paleta e mesmos nomes de cor do painel (ver apps/admin/src/index.css). */
+@import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --fundo: #f3f3f5;          /* fundo da página */
+  --superficie: #ffffff;     /* cartões, tabelas, campos, janelas */
+  --realce: #e9e9ec;         /* cabeçalho de tabela, linha em foco, botão secundário em foco */
+  --borda: #d4d4d9;
+  --texto: #1c1c20;
+  --texto-suave: #5f5f68;    /* rótulos e textos de apoio */
+  --texto-fraco: #9a9aa3;    /* inativos, desabilitados */
+  --primario: #2b2b31;       /* botão principal */
+  --primario-hover: #44444c;
+  --primario-texto: #f7f7f8;
+  --lateral: #e4e4e8;        /* menu lateral (prata) */
+  --lateral-texto: #3a3a41;
+  --lateral-hover: #d6d6db;
+  --lateral-ativo: #c4c4cb;
+  --lateral-ativo-texto: #111114;
+  --perigo: #b42318;
+  --perigo-fundo: #fdf0ef;
+  --perigo-borda: #f3c7c3;
+  --sucesso: #2f7a46;
+  --sucesso-fundo: #eef7f1;
+  --aviso: #8a5a00;
+  --aviso-fundo: #fbf3e2;
+  --aviso-borda: #ecd9a8;
+}
+
+.dark {
+  color-scheme: dark;
+  --fundo: #111113;
+  --superficie: #1a1a1d;
+  --realce: #26262a;
+  --borda: #36363c;
+  --texto: #ececef;
+  --texto-suave: #a5a5ae;
+  --texto-fraco: #6e6e77;
+  --primario: #d2d2d8;       /* prata */
+  --primario-hover: #e6e6ea;
+  --primario-texto: #141416;
+  --lateral: #161618;
+  --lateral-texto: #b9b9c1;
+  --lateral-hover: #222226;
+  --lateral-ativo: #2e2e33;
+  --lateral-ativo-texto: #f4f4f6;
+  --perigo: #f08b80;
+  --perigo-fundo: #2a1716;
+  --perigo-borda: #5a2a26;
+  --sucesso: #7fc896;
+  --sucesso-fundo: #15241a;
+  --aviso: #e3bb63;
+  --aviso-fundo: #2a2213;
+  --aviso-borda: #5a4720;
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-realce: var(--realce);
+  --color-borda: var(--borda);
+  --color-texto: var(--texto);
+  --color-suave: var(--texto-suave);
+  --color-fraco: var(--texto-fraco);
+  --color-primario: var(--primario);
+  --color-primario-hover: var(--primario-hover);
+  --color-primario-texto: var(--primario-texto);
+  --color-lateral: var(--lateral);
+  --color-lateral-texto: var(--lateral-texto);
+  --color-lateral-hover: var(--lateral-hover);
+  --color-lateral-ativo: var(--lateral-ativo);
+  --color-lateral-ativo-texto: var(--lateral-ativo-texto);
+  --color-perigo: var(--perigo);
+  --color-perigo-fundo: var(--perigo-fundo);
+  --color-perigo-borda: var(--perigo-borda);
+  --color-sucesso: var(--sucesso);
+  --color-sucesso-fundo: var(--sucesso-fundo);
+  --color-aviso: var(--aviso);
+  --color-aviso-fundo: var(--aviso-fundo);
+  --color-aviso-borda: var(--aviso-borda);
+}
+
+@layer base {
+  /* "border" sem cor usa a borda do tema (o padrão do Tailwind 4 seria a cor do texto). */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--borda);
+  }
+
+  body {
+    @apply bg-fundo text-texto antialiased;
+  }
+
+  input,
+  select,
+  textarea {
+    background-color: var(--superficie);
+    color: var(--texto);
+    accent-color: var(--primario); /* caixas de marcar e rádios na cor do tema */
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--texto-fraco);
+  }
+}
+
+/* Texto do editor visual (descrição do evento) e de onde ele for exibido. */
+@layer components {
+  .texto-rico h2 { @apply mt-3 mb-1 text-lg font-semibold; }
+  .texto-rico h3 { @apply mt-2 mb-1 font-semibold; }
+  .texto-rico p { @apply my-1.5; }
+  .texto-rico ul { @apply my-1.5 list-disc pl-6; }
+  .texto-rico ol { @apply my-1.5 list-decimal pl-6; }
+  .texto-rico a { @apply text-texto underline; }
+  .texto-rico blockquote { @apply my-2 border-l-2 pl-3 text-suave; }
+  .texto-rico hr { @apply my-3; }
+}
+
+/* QR do ingresso: sempre escuro sobre branco para qualquer leitor conseguir ler, em qualquer tema. */
+.qr-ingresso { background: #fff; color: #000; padding: 10px; border-radius: 8px; }
+.qr-ingresso svg { display: block; width: 100%; height: auto; }
